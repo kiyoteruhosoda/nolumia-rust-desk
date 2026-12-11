@@ -145,6 +145,9 @@ pub enum Event {
     ThemeChanged {
         dark: bool,
     },
+    /// The language changed ([`crate::i18n::lang`] already says the new one). Commands are
+    /// asked for again on their own; this is for text a plugin keeps.
+    LanguageChanged,
 }
 
 /// What to draw of the characters that are normally invisible.
@@ -211,6 +214,9 @@ pub enum Action {
     /// Close every window and end the app, asking about unsaved tabs as
     /// closing the last window does. Cancelling a prompt keeps it running.
     Quit,
+    /// Bring the app's window back and to the front: after it was hidden
+    /// ([`Plugin::keeps_running_on_close`]), or from behind other windows.
+    ShowWindow,
 }
 
 /// Options that belong to one window rather than the whole app, such as
@@ -555,6 +561,23 @@ pub trait Plugin {
     /// is under way, and the user should see that it took the click.
     fn status_busy(&self) -> bool {
         false
+    }
+    /// The command a click on [`Plugin::status_text`] runs, if any: the
+    /// update plugin's "ready" text restarts into the new version.
+    fn status_command(&self) -> Option<String> {
+        None
+    }
+    /// Whether the app keeps running when its last window is closed: the
+    /// window hides instead, and the app ends only by [`Action::Quit`]. A tray
+    /// icon says yes while it is shown, so the app can still be reached.
+    fn keeps_running_on_close(&self) -> bool {
+        false
+    }
+    /// Names of this plugin's own menus (a level of [`CommandSpec::menu`])
+    /// in both languages. The shell's menus (File, Edit, View, Tools, Window,
+    /// Help) are named already.
+    fn menu_titles(&self) -> Vec<crate::i18n::MenuTitle> {
+        Vec::new()
     }
     /// Settings to remember between runs.
     fn save_state(&self) -> Option<serde_json::Value> {

@@ -6,10 +6,11 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use nolumia_desk_ui::theme::{self, Palette};
 use eframe::egui;
 use egui::RichText;
+use nolumia_desk_ui::theme::{self, Palette};
 
+use crate::i18n::{self, Lang, MenuTitle, tr, trf};
 use crate::instance::OpenRequest;
 use crate::menu::{MenuNode, build_tree};
 use crate::plugin::{
@@ -27,6 +28,8 @@ mod frame;
 mod commands;
 mod dialogs;
 mod documents;
+pub mod headless;
+mod hidden;
 mod menus;
 mod panels;
 mod tabs;
@@ -294,6 +297,37 @@ impl ShellWindow {
     }
 }
 
+/// What of the settings was last put into effect, so each is applied only when it changes.
+#[derive(Default)]
+struct Applied {
+    look: Option<(f32, ThemeChoice)>,
+    font: Option<settings::FontSetting>,
+    display: Option<crate::plugin::Display>,
+    dark: Option<bool>,
+    lang: Option<Lang>,
+}
+
+/// Whether the app's windows are hidden while it keeps running
+/// ([`Plugin::keeps_running_on_close`]), and what the window was last told.
+#[derive(Default)]
+struct Visibility {
+    hidden: bool,
+    /// The last `Visible` sent to the window, `None` before any.
+    sent: Option<bool>,
+}
+
+impl Visibility {
+    /// The command to send to the window, if what it shows is out of date.
+    fn command(&mut self) -> Option<egui::ViewportCommand> {
+        let visible = !self.hidden;
+        if self.sent == Some(visible) || (self.sent.is_none() && visible) {
+            return None;
+        }
+        self.sent = Some(visible);
+        Some(egui::ViewportCommand::Visible(visible))
+    }
+}
+
 pub struct ShellApp {
     app_name: &'static str,
     version: &'static str,
@@ -346,12 +380,12 @@ pub struct ShellApp {
     /// The tabs as they were when closing began: prompts remove them one by
     /// one, and the next launch still has to find them.
     tabs_at_close: Option<Vec<PathBuf>>,
-    applied_look: Option<(f32, ThemeChoice)>,
-    applied_font: Option<settings::FontSetting>,
-    applied_display: Option<crate::plugin::Display>,
+    applied: Applied,
     /// The choices as last written to disk.
     saved_choices: settings::Choices,
-    last_dark: Option<bool>,
+    visibility: Visibility,
+    /// The names plugins give their own menus.
+    menu_titles: Vec<MenuTitle>,
     last_tick: Instant,
     untitled_counter: u32,
 }
@@ -378,13 +412,22 @@ impl ShellApp {
         // the frame after `set_fonts`, and the first frame already draws with
         // the app's own font families (a panel heading, the first screen).
         nolumia_desk_ui::fonts::install(ctx, settings.font.choice());
-        let applied_font = Some(settings.font);
+        // Before the plugins are asked for their commands, so these come in this language.
+        let lang = settings.language.lang();
+        i18n::set_lang(lang);
+        let applied = Applied {
+            font: Some(settings.font),
+            lang: Some(lang),
+            ..Applied::default()
+        };
         let saved_choices = settings.choices();
 
         let mut plugins = Vec::new();
         let mut providers = Vec::new();
         let mut provider_owner = Vec::new();
+        let mut menu_titles = Vec::new();
         for mut plugin in config.plugins {
+            menu_titles.extend(plugin.menu_titles());
             let info = plugin.info();
             let enabled = info.required
                 || settings
@@ -435,11 +478,10 @@ impl ShellApp {
             quitting: false,
             exiting: false,
             tabs_at_close: None,
-            applied_look: None,
-            applied_font,
-            applied_display: None,
+            applied,
             saved_choices,
-            last_dark: None,
+            visibility: Visibility::default(),
+            menu_titles,
             last_tick: Instant::now(),
             untitled_counter: 0,
         };
@@ -646,25 +688,34 @@ impl ShellApp {
     }
 
     fn sync_look(&mut self, ctx: &egui::Context) {
-        if self.applied_font != Some(self.settings.font) {
+        if self.applied.font != Some(self.settings.font) {
             nolumia_desk_ui::fonts::install(ctx, self.settings.font.choice());
-            self.applied_font = Some(self.settings.font);
+            self.applied.font = Some(self.settings.font);
         }
         let look = (self.settings.font_size, self.settings.theme);
-        if self.applied_look != Some(look) {
+        if self.applied.look != Some(look) {
             theme::apply(ctx, look.0, look.1.preference());
-            self.applied_look = Some(look);
+            self.applied.look = Some(look);
         }
         let dark = ctx.global_style().visuals.dark_mode;
-        if self.last_dark != Some(dark) {
-            self.last_dark = Some(dark);
+        if self.applied.dark != Some(dark) {
+            self.applied.dark = Some(dark);
             self.emit(Event::ThemeChanged { dark });
             self.emit(Event::ActiveDocumentChanged);
         }
         let display = self.settings.display();
-        if self.applied_display != Some(display) {
-            self.applied_display = Some(display);
+        if self.applied.display != Some(display) {
+            self.applied.display = Some(display);
             self.emit(Event::DisplayChanged(display));
+        }
+        let lang = self.settings.language.lang();
+        if self.applied.lang != Some(lang) {
+            self.applied.lang = Some(lang);
+            i18n::set_lang(lang);
+            // Plugins give their commands' titles in the language in use.
+            self.rebuild_commands();
+            self.emit(Event::LanguageChanged);
+            self.win.last_title.clear();
         }
         self.save_choices(ctx);
     }
@@ -680,7 +731,10 @@ impl ShellApp {
         }
         self.saved_choices = choices;
         if let Err(e) = self.settings.save(&self.settings_path) {
-            self.actions.error(format!("Could not save settings: {e}"));
+            self.actions.error(trf(
+                format!("設定を保存できませんでした: {e}"),
+                format!("Could not save settings: {e}"),
+            ));
         }
     }
 
@@ -702,6 +756,13 @@ impl ShellApp {
 }
 
 impl eframe::App for ShellApp {
+    /// eframe calls this every frame, and while the window is hidden it is
+    /// all that runs: a hidden app still takes later launches' files, its
+    /// plugins' work and their requests to show the window or quit.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        hidden::logic(self, ctx);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
     }

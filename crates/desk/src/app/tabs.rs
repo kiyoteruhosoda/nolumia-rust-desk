@@ -120,7 +120,7 @@ impl ShellApp {
                                 egui::Button::new(RichText::new("✕").small().color(p.ink_dim))
                                     .frame(false),
                             )
-                            .on_hover_text("Close tab (Ctrl+W)");
+                            .on_hover_text(tr("タブを閉じる (Ctrl+W)", "Close tab (Ctrl+W)"));
                         if x.clicked() {
                             close = Some(i);
                         }
@@ -181,7 +181,7 @@ impl ShellApp {
                             .add(
                                 egui::Button::new(RichText::new("+").color(p.ink_dim)).frame(false),
                             )
-                            .on_hover_text("New (Ctrl+N)")
+                            .on_hover_text(tr("新規 (Ctrl+N)", "New (Ctrl+N)"))
                             .clicked()
                     {
                         new_tab = true;
@@ -327,8 +327,11 @@ impl ShellApp {
                     ctx,
                     self.win.id,
                     at,
-                    "Nothing happens here",
-                    "Drop on the tab row to move it, or outside this window to open it in a new one",
+                    tr("ここでは何も起きません", "Nothing happens here"),
+                    tr(
+                        "タブの列で離すと並べ替え、窓の外で離すと新しい窓で開きます",
+                        "Drop on the tab row to move it, or outside this window to open it in a new one",
+                    ),
                     p.ink_dim,
                 );
             }
@@ -362,9 +365,10 @@ impl ShellApp {
         if let Some(x) = gap_x(&self.win.tab_rects, target.gap) {
             paint_gap_marker(&painter, x, self.win.tab_bar.y_range(), p.accent);
         }
-        let text = format!(
-            "Drop to add “{}” here",
-            theme::shorten_middle(&target.title, TAB_NAME_CHARS)
+        let name = theme::shorten_middle(&target.title, TAB_NAME_CHARS);
+        let text = trf(
+            format!("ここで離すと「{name}」をこの窓に加えます"),
+            format!("Drop to add “{name}” here"),
         );
         let font = egui::FontId::proportional(18.0);
         let galley = painter.layout_no_wrap(text, font, p.on_accent);

@@ -18,13 +18,16 @@
 )]
 
 pub mod app;
+pub mod i18n;
 pub mod ime;
 pub mod instance;
 pub mod menu;
 pub mod plugin;
 pub mod settings;
 
+pub use app::headless;
 pub use app::{CloseAnswer, ShellApp, ShellConfig};
+pub use i18n::{Lang, LanguageChoice, MenuTitle, lang, tr, trf};
 pub use plugin::{
     Action, Actions, CONTEXT_MENU, CommandSpec, ContextItem, Cx, Display, DocumentProvider,
     DocumentView, Event, FileType, LoadJob, NoticeLevel, Plugin, PluginInfo, Shortcut, WindowFlags,

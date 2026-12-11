@@ -25,7 +25,7 @@ impl ShellApp {
         let p = Palette::current(ctx);
         let mut chosen: Option<String> = None;
         let mut changed = false;
-        let shown = egui::Window::new("Command palette")
+        let shown = egui::Window::new(tr("コマンド", "Command palette"))
             .title_bar(false)
             .collapsible(false)
             .resizable(false)
@@ -35,7 +35,7 @@ impl ShellApp {
             .show(ctx, |ui| {
                 let resp = ui.add(
                     egui::TextEdit::singleline(&mut self.win.palette_query)
-                        .hint_text("Type a command")
+                        .hint_text(tr("コマンドを入力", "Type a command"))
                         .desired_width(f32::INFINITY),
                 );
                 resp.request_focus();
@@ -90,7 +90,10 @@ impl ShellApp {
                         }
                         if matches.is_empty() {
                             ui.add_space(8.0);
-                            ui.colored_label(p.ink_dim, "No matching command");
+                            ui.colored_label(
+                                p.ink_dim,
+                                tr("合うコマンドがありません", "No matching command"),
+                            );
                         }
                     });
             });
@@ -128,21 +131,27 @@ impl ShellApp {
             .unwrap_or_default();
         use CloseAnswer as Choice;
         let mut choice = None;
-        egui::Window::new("Unsaved changes")
+        egui::Window::new(tr("保存していない変更", "Unsaved changes"))
             .collapsible(false)
             .resizable(false)
             .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
             .show(ctx, |ui| {
-                ui.label(format!("Save changes to {name}?"));
+                ui.label(trf(
+                    format!("{name} の変更を保存しますか？"),
+                    format!("Save changes to {name}?"),
+                ));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add(theme::primary_button(ui, "Save")).clicked() {
+                    if ui
+                        .add(theme::primary_button(ui, tr("保存する", "Save")))
+                        .clicked()
+                    {
                         choice = Some(Choice::Save);
                     }
-                    if ui.button("Don't save").clicked() {
+                    if ui.button(tr("保存しない", "Don't save")).clicked() {
                         choice = Some(Choice::Discard);
                     }
-                    if ui.button("Cancel").clicked() {
+                    if ui.button(tr("キャンセル", "Cancel")).clicked() {
                         choice = Some(Choice::Cancel);
                     }
                 });
@@ -203,24 +212,30 @@ impl ShellApp {
                     .map(|n| n.to_string_lossy().to_string())
                     .unwrap_or_default();
                 ui.label(
-                    RichText::new(format!("Opening {name}"))
-                        .family(display)
-                        .size(body * 1.8)
-                        .color(p.ink),
+                    RichText::new(trf(
+                        format!("{name} を開いています"),
+                        format!("Opening {name}"),
+                    ))
+                    .family(display)
+                    .size(body * 1.8)
+                    .color(p.ink),
                 );
                 ui.add_space(14.0);
                 ui.spinner();
                 return;
             }
             ui.label(
-                RichText::new("Drop a file here")
+                RichText::new(tr("ここにファイルを落とせます", "Drop a file here"))
                     .family(display)
                     .size(body * 2.2)
                     .color(p.ink),
             );
             ui.add_space(14.0);
             if ui
-                .add(theme::primary_button(ui, "Open file…"))
+                .add(theme::primary_button(
+                    ui,
+                    tr("ファイルを開く…", "Open file…"),
+                ))
                 .on_hover_text("Ctrl+O")
                 .clicked()
             {
@@ -232,7 +247,7 @@ impl ShellApp {
             ui.add_space(30.0);
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
-                theme::section_label(ui, "Recent");
+                theme::section_label(ui, tr("最近使ったファイル", "Recent"));
             });
             ui.add_space(2.0);
             for path in &self.settings.recent_files {
@@ -282,19 +297,25 @@ impl ShellApp {
             return;
         }
         let mut open = true;
-        egui::Window::new(format!("About {}", self.app_name))
-            .open(&mut open)
-            .collapsible(false)
-            .resizable(false)
-            .show(ctx, |ui| {
-                ui.label(format!("Version {}", self.version));
-                ui.add_space(6.0);
-                theme::section_label(ui, "Plugins");
-                for loaded in &self.plugins {
-                    let mark = if loaded.enabled { "●" } else { "○" };
-                    ui.label(format!("{mark} {}", loaded.plugin.info().name));
-                }
-            });
+        egui::Window::new(trf(
+            format!("{} について", self.app_name),
+            format!("About {}", self.app_name),
+        ))
+        .open(&mut open)
+        .collapsible(false)
+        .resizable(false)
+        .show(ctx, |ui| {
+            ui.label(trf(
+                format!("版 {}", self.version),
+                format!("Version {}", self.version),
+            ));
+            ui.add_space(6.0);
+            theme::section_label(ui, tr("プラグイン", "Plugins"));
+            for loaded in &self.plugins {
+                let mark = if loaded.enabled { "●" } else { "○" };
+                ui.label(format!("{mark} {}", loaded.plugin.info().name));
+            }
+        });
         self.win.about_open = open;
     }
 }

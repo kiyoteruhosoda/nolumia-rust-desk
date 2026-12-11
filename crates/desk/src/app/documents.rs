@@ -17,7 +17,10 @@ impl ShellApp {
         // Tabs brought back from last time may already use the next number.
         let title = loop {
             self.untitled_counter += 1;
-            let title = format!("Untitled {}", self.untitled_counter);
+            let title = trf(
+                format!("無題 {}", self.untitled_counter),
+                format!("Untitled {}", self.untitled_counter),
+            );
             let taken = (0..self.windows.len())
                 .any(|i| self.window(i).docs.iter().any(|d| d.given_title() == title));
             if !taken {
@@ -78,15 +81,18 @@ impl ShellApp {
                 .plugin
                 .info()
                 .name;
-            self.actions.error(format!(
-                "{name} is switched off. Turn it on in Settings ▸ Plugins to open files this way."
+            self.actions.error(trf(
+                format!("{name} が切ってあります。この形で開くには 設定 ▸ プラグイン で入れてください。"),
+                format!("{name} is switched off. Turn it on in Settings ▸ Plugins to open files this way."),
             ));
             return;
         }
         if let Some(existing) = self.win.docs.iter().position(|d| d.path() == Some(&path)) {
             if self.win.docs[existing].is_dirty() {
-                self.actions
-                    .error("Save the file before opening it another way.");
+                self.actions.error(tr(
+                    "別の形で開く前にファイルを保存してください。",
+                    "Save the file before opening it another way.",
+                ));
                 return;
             }
             self.win.docs.remove(existing);
@@ -176,8 +182,10 @@ impl ShellApp {
             .filter(|(_, bid)| *bid > 0)
             .max_by_key(|(_, bid)| *bid);
         let Some((provider, _)) = best else {
-            self.actions
-                .error(format!("No plugin can open {}", path.display()));
+            self.actions.error(trf(
+                format!("{} を開けるプラグインがありません", path.display()),
+                format!("No plugin can open {}", path.display()),
+            ));
             return;
         };
         self.start_open(path, provider, place, ctx);
@@ -226,16 +234,19 @@ impl ShellApp {
                                 Place::NewWindow => self.new_windows.push(doc),
                             }
                         }
-                        Err(e) => self
-                            .actions
-                            .error(format!("Could not open {}: {e}", done.path.display())),
+                        Err(e) => self.actions.error(trf(
+                            format!("{} を開けませんでした: {e}", done.path.display()),
+                            format!("Could not open {}: {e}", done.path.display()),
+                        )),
                     }
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => i += 1,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     let done = self.win.pending.remove(i);
-                    self.actions
-                        .error(format!("Could not open {}", done.path.display()));
+                    self.actions.error(trf(
+                        format!("{} を開けませんでした", done.path.display()),
+                        format!("Could not open {}", done.path.display()),
+                    ));
                 }
             }
         }
@@ -352,7 +363,10 @@ impl ShellApp {
                 true
             }
             Err(e) => {
-                self.actions.error(format!("Could not save: {e}"));
+                self.actions.error(trf(
+                    format!("保存できませんでした: {e}"),
+                    format!("Could not save: {e}"),
+                ));
                 false
             }
         }
@@ -452,7 +466,10 @@ impl ShellApp {
             }
         }
         if let Err(e) = self.settings.save(&self.settings_path) {
-            self.actions.error(format!("Could not save settings: {e}"));
+            self.actions.error(trf(
+                format!("設定を保存できませんでした: {e}"),
+                format!("Could not save settings: {e}"),
+            ));
         }
     }
 }

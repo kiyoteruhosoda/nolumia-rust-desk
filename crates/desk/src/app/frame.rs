@@ -22,6 +22,7 @@ impl ShellApp {
         // in front: a notice it raises shows there.
         self.switch_to_front();
         self.take_requests(ctx);
+        hidden::send_visibility(self, ctx);
         // Disk checks and the like: a tab is cheap to ask once a second.
         if self.last_tick.elapsed() >= Duration::from_secs(1) {
             self.last_tick = Instant::now();
@@ -126,6 +127,8 @@ impl ShellApp {
 
             if ctx.input(|i| i.viewport().close_requested()) && !self.on_close_button() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                // Hiding, or a question, shows at once rather than on the next tick.
+                ctx.request_repaint();
             }
         }
 

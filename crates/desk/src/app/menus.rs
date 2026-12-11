@@ -20,24 +20,27 @@ impl ShellApp {
                 if !self.node_has_visible(node) {
                     continue;
                 }
-                let name = node.name.clone();
+                let name = i18n::menu_title(&node.name, &self.menu_titles);
                 ui.menu_button(name, |ui| {
                     self.show_menu_contents(ui, node, &mut run);
                 });
             }
-            ui.menu_button(HELP_MENU, |ui| {
+            ui.menu_button(i18n::menu_title(HELP_MENU, &self.menu_titles), |ui| {
                 if let Some(node) = help.filter(|node| self.node_has_visible(node)) {
                     self.show_menu_contents(ui, node, &mut run);
                     ui.separator();
                 }
                 if ui
-                    .add(egui::Button::new("Commands…").shortcut_text("Ctrl+Shift+P"))
+                    .add(
+                        egui::Button::new(tr("コマンド…", "Commands…"))
+                            .shortcut_text("Ctrl+Shift+P"),
+                    )
                     .clicked()
                 {
                     run = Some("shell.palette".to_string());
                     ui.close();
                 }
-                if ui.button("About").clicked() {
+                if ui.button(tr("このアプリについて", "About")).clicked() {
                     run = Some("shell.about".to_string());
                     ui.close();
                 }
@@ -61,10 +64,10 @@ impl ShellApp {
             _ => self.command_ready[index],
         };
         let checked = match spec.id.as_str() {
-            "shell.show_whitespace" => Some(self.settings.show_whitespace),
-            "shell.show_line_endings" => Some(self.settings.show_line_endings),
-            "shell.show_control_chars" => Some(self.settings.show_control_chars),
-            "shell.show_invalid_bytes" => Some(self.settings.show_invalid_bytes),
+            "shell.show_whitespace" => Some(self.settings.shown.show_whitespace),
+            "shell.show_line_endings" => Some(self.settings.shown.show_line_endings),
+            "shell.show_control_chars" => Some(self.settings.shown.show_control_chars),
+            "shell.show_invalid_bytes" => Some(self.settings.shown.show_invalid_bytes),
             _ => self.command_owner[index].and_then(|owner| {
                 self.plugins[owner]
                     .plugin
@@ -153,7 +156,10 @@ impl ShellApp {
 
     pub(super) fn write_settings(&mut self) {
         if let Err(e) = self.settings.save(&self.settings_path) {
-            self.actions.error(format!("Could not save settings: {e}"));
+            self.actions.error(trf(
+                format!("設定を保存できませんでした: {e}"),
+                format!("Could not save settings: {e}"),
+            ));
         }
     }
 
@@ -231,7 +237,10 @@ impl ShellApp {
     pub(super) fn show_toolbar_menu(&mut self, ui: &mut egui::Ui) {
         let mut changed = false;
         if ui
-            .checkbox(&mut self.settings.show_toolbar, "Show toolbar")
+            .checkbox(
+                &mut self.settings.show_toolbar,
+                tr("ツールバーを表示", "Show toolbar"),
+            )
             .changed()
         {
             changed = true;
@@ -251,7 +260,7 @@ impl ShellApp {
             }
         }
         for (name, list) in groups {
-            ui.menu_button(name, |ui| {
+            ui.menu_button(i18n::menu_title(name, &self.menu_titles), |ui| {
                 for (n, &index) in list.iter().enumerate() {
                     // One entry for commands that are one button.
                     if list[..n].iter().any(|&j| self.same_button(j, index)) {
@@ -323,9 +332,12 @@ impl ShellApp {
         }
         if node.name == "File" {
             let recent = self.settings.recent_files.clone();
-            ui.menu_button("Open recent", |ui| {
+            ui.menu_button(tr("最近使ったファイル", "Open recent"), |ui| {
                 if recent.is_empty() {
-                    ui.add_enabled(false, egui::Button::new("No recent files"));
+                    ui.add_enabled(
+                        false,
+                        egui::Button::new(tr("まだありません", "No recent files")),
+                    );
                 }
                 for path in recent {
                     let label = path
@@ -348,27 +360,44 @@ impl ShellApp {
             });
         }
         if node.name == "View" {
-            ui.menu_button("Toolbar", |ui| self.show_toolbar_menu(ui));
-            // ⚠ A submenu, not a combo box: pressing on a combo box's list lands
-            // outside the menu, which closes it before the click completes.
-            ui.menu_button("Theme", |ui| {
-                for choice in ThemeChoice::ALL {
-                    if ui
-                        .radio_value(&mut self.settings.theme, choice, choice.label())
-                        .clicked()
-                    {
-                        ui.close();
-                    }
-                }
-            });
+            view_menu_extras(self, ui);
         }
         for child in &node.children {
             if !self.node_has_visible(child) {
                 continue;
             }
-            ui.menu_button(child.name.clone(), |ui| {
+            ui.menu_button(i18n::menu_title(&child.name, &self.menu_titles), |ui| {
                 self.show_menu_contents(ui, child, run);
             });
         }
     }
+}
+
+/// View ▸ Toolbar, Theme and Language: the shell's own submenus.
+fn view_menu_extras(app: &mut ShellApp, ui: &mut egui::Ui) {
+    ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
+        app.show_toolbar_menu(ui)
+    });
+    // ⚠ A submenu, not a combo box: pressing on a combo box's list lands
+    // outside the menu, which closes it before the click completes.
+    ui.menu_button(tr("テーマ", "Theme"), |ui| {
+        for choice in ThemeChoice::ALL {
+            if ui
+                .radio_value(&mut app.settings.theme, choice, choice.label())
+                .clicked()
+            {
+                ui.close();
+            }
+        }
+    });
+    ui.menu_button(tr("言語 (Language)", "Language (言語)"), |ui| {
+        for choice in i18n::LanguageChoice::ALL {
+            if ui
+                .radio_value(&mut app.settings.language, choice, choice.label())
+                .clicked()
+            {
+                ui.close();
+            }
+        }
+    });
 }

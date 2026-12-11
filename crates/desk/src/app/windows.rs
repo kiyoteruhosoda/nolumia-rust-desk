@@ -305,11 +305,13 @@ impl ShellApp {
 
     /// Later launches. With files, they go into the window in front, which
     /// comes forward; with none, the launch gets a new window of its own.
-    pub(super) fn take_requests(&mut self, ctx: &egui::Context) {
+    /// Returns whether there were any.
+    pub(super) fn take_requests(&mut self, ctx: &egui::Context) -> bool {
         let Some(requests) = &self.requests else {
-            return;
+            return false;
         };
         let got: Vec<OpenRequest> = requests.try_iter().collect();
+        let any = !got.is_empty();
         for request in got {
             self.switch_to_front();
             if request.paths.is_empty()
@@ -322,6 +324,7 @@ impl ShellApp {
             }
             self.win.bring_to_front = true;
         }
+        any
     }
 
     /// The close button of the current window, or a request to close it.
@@ -335,6 +338,11 @@ impl ShellApp {
             return false;
         }
         if self.quitting {
+            return false;
+        }
+        // A tray icon keeps the app reachable: the window only hides.
+        if hidden::keeps_running(self) {
+            hidden::hide(self);
             return false;
         }
         if self.first_tab_to_ask_anywhere() {

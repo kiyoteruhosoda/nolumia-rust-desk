@@ -6,7 +6,7 @@ use super::*;
 /// show them.
 /// The type every file dialog offers, matching any file.
 pub(super) fn all_files() -> FileType {
-    FileType::new("All files", &["*"])
+    FileType::new(tr("すべてのファイル", "All files"), &["*"])
 }
 
 /// What the save dialog lists: the document's own types first, so its first one is picked
@@ -146,7 +146,7 @@ pub(super) fn pointer_note(
 pub(super) fn show_drag_label(ctx: &egui::Context, label: &DragLabel) {
     let size = egui::vec2(300.0, 54.0);
     let builder = egui::ViewportBuilder::default()
-        .with_title("Tab")
+        .with_title(tr("タブ", "Tab"))
         .with_decorations(false)
         .with_resizable(false)
         .with_always_on_top()
@@ -162,9 +162,24 @@ pub(super) fn show_drag_label(ctx: &egui::Context, label: &DragLabel) {
         move |ui, _| {
             let p = Palette::current(ui.ctx());
             let (fill, ink, heading) = match label.outcome {
-                LabelKind::NewWindow => (p.accent, p.on_accent, "⧉  Opens in a new window"),
-                LabelKind::AddToWindow => (p.accent, p.on_accent, "＋  Adds to this window"),
-                LabelKind::Nothing => (p.raised, p.ink_dim, "⊘  Nothing happens: its only tab"),
+                LabelKind::NewWindow => (
+                    p.accent,
+                    p.on_accent,
+                    tr("⧉  新しい窓で開きます", "⧉  Opens in a new window"),
+                ),
+                LabelKind::AddToWindow => (
+                    p.accent,
+                    p.on_accent,
+                    tr("＋  この窓に加えます", "＋  Adds to this window"),
+                ),
+                LabelKind::Nothing => (
+                    p.raised,
+                    p.ink_dim,
+                    tr(
+                        "⊘  ただ 1 つのタブなので何も起きません",
+                        "⊘  Nothing happens: its only tab",
+                    ),
+                ),
             };
             egui::CentralPanel::default()
                 .frame(
@@ -238,83 +253,137 @@ pub(super) fn drop_overlay(ctx: &egui::Context) {
     painter.text(
         screen.center(),
         egui::Align2::CENTER_CENTER,
-        "Drop to open",
+        tr("ここに落とすと開きます", "Drop to open"),
         egui::FontId::new(26.0, egui::FontFamily::Name(theme::DISPLAY_FAMILY.into())),
         p.ink,
     );
 }
 
 pub(super) fn shell_commands() -> Vec<CommandSpec> {
+    let mut commands = file_commands();
+    commands.extend(view_commands());
+    commands.extend(other_commands());
+    commands
+}
+
+fn file_commands() -> Vec<CommandSpec> {
     use egui::{Key, Modifiers};
     let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
     vec![
-        CommandSpec::new("shell.new", "New")
+        CommandSpec::new("shell.new", tr("新規", "New"))
             .icon(nolumia_desk_ui::icons::FILE_PLUS)
             .menu("File")
             .shortcut(Shortcut::ctrl(Key::N)),
-        CommandSpec::new("shell.open", "Open…")
+        CommandSpec::new("shell.open", tr("開く…", "Open…"))
             .icon(nolumia_desk_ui::icons::FOLDER_OPEN)
             .menu("File")
             .shortcut(Shortcut::ctrl(Key::O)),
-        CommandSpec::new("shell.save", "Save")
+        CommandSpec::new("shell.save", tr("保存", "Save"))
             .icon(nolumia_desk_ui::icons::FLOPPY_DISK)
             .menu("File")
             .shortcut(Shortcut::ctrl(Key::S)),
-        CommandSpec::new("shell.save_as", "Save as…")
+        CommandSpec::new("shell.save_as", tr("名前を付けて保存…", "Save as…"))
             .icon(nolumia_desk_ui::icons::FLOPPY_DISK_BACK)
             .menu("File")
             .shortcut(Shortcut::new(ctrl_shift, Key::S)),
-        CommandSpec::new("shell.save_all", "Save all")
+        CommandSpec::new("shell.save_all", tr("すべて保存", "Save all"))
             .menu("File")
             .shortcut(Shortcut::new(
                 Modifiers::COMMAND.plus(Modifiers::ALT),
                 Key::S,
             )),
-        CommandSpec::new("shell.reload", "Reload from disk")
-            .icon(nolumia_desk_ui::icons::ARROWS_CLOCKWISE)
-            .menu("File")
-            .shortcut(Shortcut::plain(Key::F5)),
-        CommandSpec::new("shell.close_tab", "Close tab")
+        CommandSpec::new(
+            "shell.reload",
+            tr("ディスクから読み直す", "Reload from disk"),
+        )
+        .icon(nolumia_desk_ui::icons::ARROWS_CLOCKWISE)
+        .menu("File")
+        .shortcut(Shortcut::plain(Key::F5)),
+        CommandSpec::new("shell.close_tab", tr("タブを閉じる", "Close tab"))
             .icon(nolumia_desk_ui::icons::X)
             .menu("File")
             .shortcut(Shortcut::ctrl(Key::W)),
-        CommandSpec::new("shell.next_tab", "Next tab").shortcut(Shortcut::ctrl(Key::Tab)),
-        CommandSpec::new("shell.prev_tab", "Previous tab")
-            .shortcut(Shortcut::new(ctrl_shift, Key::Tab)),
-        CommandSpec::new("shell.palette", "Commands…").shortcut(Shortcut::new(ctrl_shift, Key::P)),
-        CommandSpec::new("shell.toggle_panel", "Show or hide side panel")
-            .icon(nolumia_desk_ui::icons::SIDEBAR_SIMPLE)
-            .menu("View")
-            .shortcut(Shortcut::ctrl(Key::Backslash))
-            .hint("Ctrl+\\"),
-        CommandSpec::new("shell.toggle_sidebar", "Show or hide sidebar")
-            .icon(nolumia_desk_ui::icons::SIDEBAR)
-            .menu("View")
-            .shortcut(Shortcut::new(ctrl_shift, Key::E))
-            .hint("Ctrl+Shift+E"),
-        CommandSpec::new("shell.settings", "Settings…")
+    ]
+}
+
+fn view_commands() -> Vec<CommandSpec> {
+    use egui::{Key, Modifiers};
+    let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+    vec![
+        CommandSpec::new(
+            "shell.toggle_panel",
+            tr("サイドパネルの表示・非表示", "Show or hide side panel"),
+        )
+        .icon(nolumia_desk_ui::icons::SIDEBAR_SIMPLE)
+        .menu("View")
+        .shortcut(Shortcut::ctrl(Key::Backslash))
+        .hint("Ctrl+\\"),
+        CommandSpec::new(
+            "shell.toggle_sidebar",
+            tr("サイドバーの表示・非表示", "Show or hide sidebar"),
+        )
+        .icon(nolumia_desk_ui::icons::SIDEBAR)
+        .menu("View")
+        .shortcut(Shortcut::new(ctrl_shift, Key::E))
+        .hint("Ctrl+Shift+E"),
+        CommandSpec::new("shell.settings", tr("設定…", "Settings…"))
             .icon(nolumia_desk_ui::icons::GEAR)
             .menu("View")
             .shortcut(Shortcut::ctrl(Key::Comma))
             .hint("Ctrl+,"),
-        CommandSpec::new("shell.show_whitespace", "Show whitespace")
+        CommandSpec::new("shell.show_whitespace", tr("空白を表示", "Show whitespace"))
             .icon(nolumia_desk_ui::icons::DOT_OUTLINE)
             .on_toolbar()
             .menu("View"),
-        CommandSpec::new("shell.show_line_endings", "Show line endings")
-            .icon(nolumia_desk_ui::icons::ARROW_ELBOW_DOWN_LEFT)
-            .on_toolbar()
-            .menu("View"),
-        CommandSpec::new("shell.show_control_chars", "Show control characters")
-            .icon(nolumia_desk_ui::icons::CODE)
-            .menu("View"),
-        CommandSpec::new("shell.show_invalid_bytes", "Show invalid bytes")
-            .icon(nolumia_desk_ui::icons::WARNING_OCTAGON)
-            .menu("View"),
-        CommandSpec::new("shell.theme.system", "Theme: System"),
-        CommandSpec::new("shell.theme.dark", "Theme: Dark"),
-        CommandSpec::new("shell.theme.light", "Theme: Light"),
-        CommandSpec::new("shell.about", "About"),
+        CommandSpec::new(
+            "shell.show_line_endings",
+            tr("改行を表示", "Show line endings"),
+        )
+        .icon(nolumia_desk_ui::icons::ARROW_ELBOW_DOWN_LEFT)
+        .on_toolbar()
+        .menu("View"),
+        CommandSpec::new(
+            "shell.show_control_chars",
+            tr("制御文字を表示", "Show control characters"),
+        )
+        .icon(nolumia_desk_ui::icons::CODE)
+        .menu("View"),
+        CommandSpec::new(
+            "shell.show_invalid_bytes",
+            tr("不正なバイトを表示", "Show invalid bytes"),
+        )
+        .icon(nolumia_desk_ui::icons::WARNING_OCTAGON)
+        .menu("View"),
+    ]
+}
+
+/// Tabs, the palette, and what only the palette and the View menu's own entries offer.
+fn other_commands() -> Vec<CommandSpec> {
+    use egui::{Key, Modifiers};
+    let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+    vec![
+        CommandSpec::new("shell.next_tab", tr("次のタブ", "Next tab"))
+            .shortcut(Shortcut::ctrl(Key::Tab)),
+        CommandSpec::new("shell.prev_tab", tr("前のタブ", "Previous tab"))
+            .shortcut(Shortcut::new(ctrl_shift, Key::Tab)),
+        CommandSpec::new("shell.palette", tr("コマンド…", "Commands…"))
+            .shortcut(Shortcut::new(ctrl_shift, Key::P)),
+        CommandSpec::new(
+            "shell.theme.system",
+            tr("テーマ: システムに合わせる", "Theme: System"),
+        ),
+        CommandSpec::new("shell.theme.dark", tr("テーマ: ダーク", "Theme: Dark")),
+        CommandSpec::new("shell.theme.light", tr("テーマ: ライト", "Theme: Light")),
+        CommandSpec::new("shell.about", tr("このアプリについて", "About")),
+        CommandSpec::new("shell.quit", tr("終了", "Quit"))
+            .menu("File")
+            .shortcut(Shortcut::ctrl(Key::Q)),
+        CommandSpec::new(
+            "shell.lang.auto",
+            tr("言語: システムに合わせる", "Language: same as the system"),
+        ),
+        CommandSpec::new("shell.lang.ja", tr("言語: 日本語", "Language: Japanese")),
+        CommandSpec::new("shell.lang.en", tr("言語: 英語", "Language: English")),
     ]
 }
 
