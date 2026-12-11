@@ -1,0 +1,27 @@
+[package]
+name = "nolumia-signin"
+version = "0.1.0"
+edition = "2024"
+description = "Sign in to assay from a desktop app (system browser, loopback, PKCE) and keep the sign-in between launches"
+license = "MIT"
+repository = "https://github.com/kiyoteruhosoda/nolumia-desk"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = "3"
+url = "2"
+sha2 = "0.11"
+base64 = "0.23"
+getrandom = "0.4"
+webbrowser = "1"
+
+# The Credential Manager on Windows (the sign-in kept encrypted for the current user).
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[dev-dependencies]
+tempfile = "3"

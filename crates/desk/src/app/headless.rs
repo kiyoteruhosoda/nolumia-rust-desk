@@ -62,7 +62,6 @@ impl Headless {
         modifiers: egui::Modifiers,
     ) -> Vec<egui::ViewportCommand> {
         let mut input = self.input();
-        input.modifiers = modifiers;
         // Since egui 0.36 the held keys also arrive as an event.
         input.events = std::iter::once(egui::Event::ModifiersChanged(modifiers))
             .chain(events)
