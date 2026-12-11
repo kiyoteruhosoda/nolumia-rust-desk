@@ -25,7 +25,11 @@ impl ShellApp {
                     };
                     ui.separator();
                     ui.colored_label(color, format!("{icon} {}", notice.message));
-                    if ui.small_button("✕").on_hover_text("Dismiss").clicked() {
+                    if ui
+                        .small_button("✕")
+                        .on_hover_text(tr("閉じる", "Dismiss"))
+                        .clicked()
+                    {
                         self.win.notice = None;
                     }
                 }
@@ -34,14 +38,25 @@ impl ShellApp {
                     if self.plugins[i].enabled {
                         let doc = self.win.active.and_then(|a| self.win.docs.get_mut(a));
                         let mut cx = Cx::new(&mut self.actions, doc);
-                        if let Some(text) = self.plugins[i].plugin.status_text(&mut cx) {
-                            texts.push((text, self.plugins[i].plugin.status_busy()));
+                        let plugin = &mut self.plugins[i].plugin;
+                        if let Some(text) = plugin.status_text(&mut cx) {
+                            texts.push((text, plugin.status_busy(), plugin.status_command()));
                         }
                     }
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    for (text, busy) in texts {
-                        ui.label(text);
+                    for (text, busy, command) in texts {
+                        // Clickable when it runs something: flat, like the text around it.
+                        let response = if command.is_some() {
+                            ui.add(egui::Button::new(text).frame(false))
+                        } else {
+                            ui.label(text)
+                        };
+                        if response.clicked()
+                            && let Some(id) = command
+                        {
+                            self.actions.push(Action::RunCommand(id));
+                        }
                         // Right to left: the spinner sits before the text.
                         if busy {
                             ui.spinner();
@@ -81,7 +96,10 @@ impl ShellApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         close = ui
                             .add(egui::Button::new("✕").frame(false))
-                            .on_hover_text("Close sidebar (Ctrl+Shift+E)")
+                            .on_hover_text(tr(
+                                "サイドバーを閉じる (Ctrl+Shift+E)",
+                                "Close sidebar (Ctrl+Shift+E)",
+                            ))
                             .clicked();
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             theme::section_label(ui, &title);
@@ -122,7 +140,7 @@ impl ShellApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         close = ui
                             .add(egui::Button::new("✕").frame(false))
-                            .on_hover_text("Close panel (Ctrl+\\)")
+                            .on_hover_text(tr("パネルを閉じる (Ctrl+\\)", "Close panel (Ctrl+\\)"))
                             .clicked();
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             for other in &ids {
@@ -163,7 +181,7 @@ impl ShellApp {
         }
         let mut open = true;
         let mut toggled: Vec<(usize, bool)> = Vec::new();
-        egui::Window::new("Settings")
+        egui::Window::new(tr("設定", "Settings"))
             .id(egui::Id::unique("settings_window"))
             .collapsible(false)
             .resizable(false)
@@ -182,7 +200,7 @@ impl ShellApp {
                             .num_columns(2)
                             .spacing([18.0, 9.0])
                             .show(ui, |ui| {
-                                ui.label("Theme");
+                                ui.label(tr("テーマ", "Theme"));
                                 ui.horizontal(|ui| {
                                     for choice in ThemeChoice::ALL {
                                         ui.selectable_value(
@@ -193,7 +211,18 @@ impl ShellApp {
                                     }
                                 });
                                 ui.end_row();
-                                ui.label("Font");
+                                ui.label(tr("言語 (Language)", "Language (言語)"));
+                                ui.horizontal(|ui| {
+                                    for choice in i18n::LanguageChoice::ALL {
+                                        ui.selectable_value(
+                                            &mut self.settings.language,
+                                            choice,
+                                            choice.label(),
+                                        );
+                                    }
+                                });
+                                ui.end_row();
+                                ui.label(tr("フォント", "Font"));
                                 egui::ComboBox::from_id_salt("font_choice")
                                     .selected_text(self.settings.font.label())
                                     .show_ui(ui, |ui| {
@@ -206,7 +235,7 @@ impl ShellApp {
                                         }
                                     });
                                 ui.end_row();
-                                ui.label("Font size");
+                                ui.label(tr("文字の大きさ", "Font size"));
                                 ui.horizontal(|ui| {
                                     ui.add(
                                         egui::DragValue::new(&mut self.settings.font_size)
@@ -215,30 +244,36 @@ impl ShellApp {
                                                 settings::MIN_FONT_SIZE..=settings::MAX_FONT_SIZE,
                                             ),
                                     );
-                                    if ui.button("Reset").clicked() {
+                                    if ui.button(tr("元に戻す", "Reset")).clicked() {
                                         self.settings.font_size = settings::DEFAULT_FONT_SIZE;
                                     }
                                 });
                                 ui.end_row();
-                                ui.label("Show");
+                                ui.label(tr("表示", "Show"));
                                 ui.vertical(|ui| {
-                                    ui.checkbox(&mut self.settings.show_whitespace, "Whitespace");
                                     ui.checkbox(
-                                        &mut self.settings.show_line_endings,
-                                        "Line endings",
+                                        &mut self.settings.shown.show_whitespace,
+                                        tr("空白", "Whitespace"),
                                     );
                                     ui.checkbox(
-                                        &mut self.settings.show_control_chars,
-                                        "Control characters",
+                                        &mut self.settings.shown.show_line_endings,
+                                        tr("改行", "Line endings"),
                                     );
                                     ui.checkbox(
-                                        &mut self.settings.show_invalid_bytes,
-                                        "Invalid bytes",
+                                        &mut self.settings.shown.show_control_chars,
+                                        tr("制御文字", "Control characters"),
+                                    );
+                                    ui.checkbox(
+                                        &mut self.settings.shown.show_invalid_bytes,
+                                        tr("不正なバイト", "Invalid bytes"),
                                     );
                                 });
                                 ui.end_row();
-                                ui.label("On launch");
-                                ui.checkbox(&mut self.settings.reopen_tabs, "Reopen the last tabs");
+                                ui.label(tr("起動したとき", "On launch"));
+                                ui.checkbox(
+                                    &mut self.settings.reopen_tabs,
+                                    tr("前回のタブを開き直す", "Reopen the last tabs"),
+                                );
                                 ui.end_row();
                             });
                         for i in 0..self.plugins.len() {
@@ -255,7 +290,7 @@ impl ShellApp {
                             return;
                         }
                         ui.add_space(10.0);
-                        theme::section_label(ui, "Plugins");
+                        theme::section_label(ui, tr("プラグイン", "Plugins"));
                         ui.add_space(2.0);
                         let dim = Palette::for_ui(ui).ink_dim;
                         for (i, loaded) in self.plugins.iter().enumerate() {
@@ -288,7 +323,7 @@ impl ShellApp {
         self.plugins[index].enabled = on;
         if on {
             self.with_plugin(index, |plugin, cx| plugin.on_enable(cx));
-            if let Some(dark) = self.last_dark {
+            if let Some(dark) = self.applied.dark {
                 let display = self.settings.display();
                 self.with_plugin(index, |plugin, cx| {
                     plugin.on_event(Event::ThemeChanged { dark }, cx);

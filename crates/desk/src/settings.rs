@@ -5,6 +5,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{LanguageChoice, tr};
+
 pub const MAX_RECENT: usize = 15;
 pub const MIN_FONT_SIZE: f32 = 8.0;
 pub const MAX_FONT_SIZE: f32 = 32.0;
@@ -24,9 +26,9 @@ impl ThemeChoice {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::System => "System",
-            Self::Dark => "Dark",
-            Self::Light => "Light",
+            Self::System => tr("システムに合わせる", "Same as the system"),
+            Self::Dark => tr("ダーク", "Dark"),
+            Self::Light => tr("ライト", "Light"),
         }
     }
 
@@ -55,8 +57,11 @@ impl FontSetting {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Vscode => "Consolas / Segoe UI (as in VS Code)",
-            Self::Bundled => "Iosevka (built in)",
+            Self::Vscode => tr(
+                "Consolas / Segoe UI（VS Code と同じ）",
+                "Consolas / Segoe UI (as in VS Code)",
+            ),
+            Self::Bundled => tr("Iosevka（組み込み）", "Iosevka (built in)"),
         }
     }
 
@@ -68,21 +73,43 @@ impl FontSetting {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// Which characters that are normally invisible to draw, in every kind of document. Kept in
+/// the settings file beside the other settings, as before it was a struct of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 #[expect(clippy::struct_excessive_bools, reason = "legacy")]
+pub struct ShownChars {
+    /// Spaces and tabs.
+    pub show_whitespace: bool,
+    /// Line endings.
+    pub show_line_endings: bool,
+    /// Control characters.
+    pub show_control_chars: bool,
+    /// Bytes that are not valid text.
+    pub show_invalid_bytes: bool,
+}
+
+impl Default for ShownChars {
+    fn default() -> Self {
+        Self {
+            show_whitespace: false,
+            show_line_endings: false,
+            show_control_chars: false,
+            show_invalid_bytes: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub theme: ThemeChoice,
+    /// The language of everything the app shows.
+    pub language: LanguageChoice,
     pub font: FontSetting,
     pub font_size: f32,
-    /// Draw spaces and tabs, in every kind of document.
-    pub show_whitespace: bool,
-    /// Draw line endings, in every kind of document.
-    pub show_line_endings: bool,
-    /// Draw control characters, in every kind of document.
-    pub show_control_chars: bool,
-    /// Mark bytes that are not valid text, in every kind of document.
-    pub show_invalid_bytes: bool,
+    #[serde(flatten)]
+    pub shown: ShownChars,
     pub window_size: (f32, f32),
     pub recent_files: Vec<PathBuf>,
     pub reopen_tabs: bool,
@@ -101,12 +128,10 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemeChoice::System,
+            language: LanguageChoice::Auto,
             font: FontSetting::default(),
             font_size: DEFAULT_FONT_SIZE,
-            show_whitespace: false,
-            show_line_endings: false,
-            show_control_chars: false,
-            show_invalid_bytes: true,
+            shown: ShownChars::default(),
             window_size: (1200.0, 800.0),
             recent_files: Vec::new(),
             reopen_tabs: true,
@@ -124,6 +149,7 @@ impl Default for Settings {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Choices {
     theme: ThemeChoice,
+    language: LanguageChoice,
     font: FontSetting,
     font_size: f32,
     display: crate::plugin::Display,
@@ -134,6 +160,7 @@ impl Settings {
     pub fn choices(&self) -> Choices {
         Choices {
             theme: self.theme,
+            language: self.language,
             font: self.font,
             font_size: self.font_size,
             display: self.display(),
@@ -143,10 +170,10 @@ impl Settings {
 
     pub fn display(&self) -> crate::plugin::Display {
         crate::plugin::Display {
-            whitespace: self.show_whitespace,
-            line_endings: self.show_line_endings,
-            control_chars: self.show_control_chars,
-            invalid_bytes: self.show_invalid_bytes,
+            whitespace: self.shown.show_whitespace,
+            line_endings: self.shown.show_line_endings,
+            control_chars: self.shown.show_control_chars,
+            invalid_bytes: self.shown.show_invalid_bytes,
         }
     }
 
@@ -220,6 +247,21 @@ mod tests {
         std::fs::write(&path, b"{ not json").unwrap();
         assert_eq!(Settings::load(&path), Settings::default());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_file_keeps_its_shape_and_an_old_file_reads() {
+        let s = Settings::default();
+        let json = serde_json::to_value(&s).unwrap();
+        // The characters shown sit beside the rest, as they always have.
+        assert_eq!(json["show_invalid_bytes"], serde_json::json!(true));
+        assert_eq!(json["language"], serde_json::json!("auto"));
+        let old: Settings =
+            serde_json::from_str(r#"{"theme":"dark","show_whitespace":true}"#).unwrap();
+        assert_eq!(old.theme, ThemeChoice::Dark);
+        assert!(old.shown.show_whitespace);
+        assert!(old.shown.show_invalid_bytes);
+        assert_eq!(old.language, LanguageChoice::Auto);
     }
 
     #[test]

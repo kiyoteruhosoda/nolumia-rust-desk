@@ -66,20 +66,24 @@ impl ShellApp {
             "shell.toggle_sidebar" => self.win.sidebar_hidden = !self.win.sidebar_hidden,
             "shell.about" => self.win.about_open = true,
             "shell.show_whitespace" => {
-                self.settings.show_whitespace = !self.settings.show_whitespace;
+                self.settings.shown.show_whitespace = !self.settings.shown.show_whitespace;
             }
             "shell.show_line_endings" => {
-                self.settings.show_line_endings = !self.settings.show_line_endings;
+                self.settings.shown.show_line_endings = !self.settings.shown.show_line_endings;
             }
             "shell.show_control_chars" => {
-                self.settings.show_control_chars = !self.settings.show_control_chars;
+                self.settings.shown.show_control_chars = !self.settings.shown.show_control_chars;
             }
             "shell.show_invalid_bytes" => {
-                self.settings.show_invalid_bytes = !self.settings.show_invalid_bytes;
+                self.settings.shown.show_invalid_bytes = !self.settings.shown.show_invalid_bytes;
             }
             "shell.theme.system" => self.settings.theme = ThemeChoice::System,
             "shell.theme.dark" => self.settings.theme = ThemeChoice::Dark,
             "shell.theme.light" => self.settings.theme = ThemeChoice::Light,
+            "shell.lang.auto" => self.settings.language = i18n::LanguageChoice::Auto,
+            "shell.lang.ja" => self.settings.language = i18n::LanguageChoice::Ja,
+            "shell.lang.en" => self.settings.language = i18n::LanguageChoice::En,
+            "shell.quit" => self.start_quit(),
             _ => {
                 let owner = self
                     .commands
@@ -216,6 +220,7 @@ impl ShellApp {
                     }
                     Action::RunCommand(id) => self.run_command(&id, ctx),
                     Action::Quit => self.start_quit(),
+                    Action::ShowWindow => hidden::show(self),
                     Action::AddDocument(doc) => {
                         // A blank first page gives way, as it does for a file.
                         let blank = self.win.is_blank();
@@ -244,6 +249,9 @@ fn save_all(app: &mut ShellApp) {
         .count();
     if saved > 0 {
         let files = if saved == 1 { "file" } else { "files" };
-        app.actions.info(format!("Saved {saved} {files}"));
+        app.actions.info(trf(
+            format!("{saved} 個のファイルを保存しました"),
+            format!("Saved {saved} {files}"),
+        ));
     }
 }

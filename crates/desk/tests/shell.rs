@@ -1,0 +1,316 @@
+//! The shell without a window, with small plugins standing in for real ones:
+//! both languages, hiding to the tray and coming back, a second launch's files
+//! landing in new tabs, and quitting.
+
+// Test code is outside the coding rules (the rules check requires this exact list).
+#![allow(
+    clippy::too_many_lines,
+    clippy::excessive_nesting,
+    clippy::too_many_arguments,
+    clippy::fn_params_excessive_bools,
+    clippy::struct_excessive_bools,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::print_stdout,
+    clippy::print_stderr
+)]
+
+use std::any::Any;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use egui::{Key, Modifiers, ViewportCommand};
+use nolumia_desk::headless::Headless;
+use nolumia_desk::i18n::{Lang, LanguageChoice, set_lang};
+use nolumia_desk::settings::Settings;
+use nolumia_desk::{
+    Action, Actions, CommandSpec, Cx, DocumentProvider, DocumentView, LoadJob, MenuTitle, Plugin,
+    PluginInfo, ShellConfig, tr,
+};
+
+/// A text file, read whole.
+struct Note {
+    path: Option<PathBuf>,
+    title: String,
+}
+
+impl DocumentView for Note {
+    fn title(&self) -> String {
+        self.title.clone()
+    }
+    fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+    fn show(&mut self, ui: &mut egui::Ui, _take_focus: bool, _actions: &mut Actions) {
+        ui.label(&self.title);
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+}
+
+struct Notes;
+
+impl DocumentProvider for Notes {
+    fn kind(&self) -> &'static str {
+        "note"
+    }
+    fn bid(&self, _path: &Path) -> u8 {
+        1
+    }
+    fn load(&self, path: &Path) -> LoadJob {
+        let path = path.to_path_buf();
+        Box::new(move || {
+            std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+            Ok(Box::new(path) as Box<dyn Any + Send>)
+        })
+    }
+    fn finish(&self, loaded: Box<dyn Any + Send>) -> Box<dyn DocumentView> {
+        let path = *loaded.downcast::<PathBuf>().unwrap();
+        let title = path.file_name().unwrap().to_string_lossy().to_string();
+        Box::new(Note {
+            path: Some(path),
+            title,
+        })
+    }
+    fn can_create(&self) -> bool {
+        true
+    }
+    fn new_empty(&self, title: &str) -> Option<Box<dyn DocumentView>> {
+        Some(Box::new(Note {
+            path: None,
+            title: title.to_string(),
+        }))
+    }
+}
+
+/// Brings the notes, a menu of its own, and a status bar text.
+struct NotesPlugin;
+
+impl Plugin for NotesPlugin {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            id: "notes",
+            name: "Notes",
+            description: "",
+            default_enabled: true,
+            required: true,
+        }
+    }
+    fn providers(&mut self) -> Vec<Box<dyn DocumentProvider>> {
+        vec![Box::new(Notes)]
+    }
+    fn commands(&self) -> Vec<CommandSpec> {
+        vec![CommandSpec::new("notes.count", tr("数える", "Count")).menu("Notes")]
+    }
+    fn menu_titles(&self) -> Vec<MenuTitle> {
+        vec![MenuTitle {
+            key: "Notes",
+            ja: "メモ",
+            en: "Notes",
+        }]
+    }
+    fn status_text(&mut self, _cx: &mut Cx<'_>) -> Option<String> {
+        Some(tr("メモ", "Notes").to_string())
+    }
+}
+
+/// Stands in for a tray icon: keeps the app running while on, and passes on
+/// what its menu was asked for.
+struct FakeTray {
+    on: Rc<Cell<bool>>,
+    asked: Rc<Cell<Option<&'static str>>>,
+}
+
+impl Plugin for FakeTray {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            id: "tray",
+            name: "Tray",
+            description: "",
+            default_enabled: true,
+            required: true,
+        }
+    }
+    fn keeps_running_on_close(&self) -> bool {
+        self.on.get()
+    }
+    fn on_frame(&mut self, _ctx: &egui::Context, cx: &mut Cx<'_>) {
+        match self.asked.take() {
+            Some("open") => cx.actions.push(Action::ShowWindow),
+            Some("quit") => cx.actions.push(Action::Quit),
+            _ => {}
+        }
+    }
+}
+
+struct App {
+    shell: Headless,
+    dir: tempfile::TempDir,
+    tray_on: Rc<Cell<bool>>,
+    tray_asks: Rc<Cell<Option<&'static str>>>,
+}
+
+fn app_with(settings: Settings) -> App {
+    let dir = tempfile::tempdir().unwrap();
+    let tray_on = Rc::new(Cell::new(false));
+    let tray_asks = Rc::new(Cell::new(None));
+    let plugins: Vec<Box<dyn Plugin>> = vec![
+        Box::new(NotesPlugin),
+        Box::new(FakeTray {
+            on: tray_on.clone(),
+            asked: tray_asks.clone(),
+        }),
+    ];
+    let shell = Headless::new(ShellConfig {
+        app_name: "DeskTest",
+        version: "1.2.3",
+        plugins,
+        open_paths: Vec::new(),
+        initial_settings: Some(settings),
+        settings_path: Some(dir.path().join("shell.json")),
+    });
+    App {
+        shell,
+        dir,
+        tray_on,
+        tray_asks,
+    }
+}
+
+fn app(lang: LanguageChoice) -> App {
+    app_with(Settings {
+        language: lang,
+        ..Settings::default()
+    })
+}
+
+impl App {
+    fn file(&self, name: &str) -> PathBuf {
+        let path = self.dir.path().join(name);
+        std::fs::write(&path, name).unwrap();
+        path
+    }
+
+    /// Frames until the files being opened are open.
+    fn settle(&mut self) {
+        let until = Instant::now() + Duration::from_secs(5);
+        self.shell.frame();
+        while self.shell.app.pending_count() > 0 {
+            assert!(Instant::now() < until, "files did not open");
+            std::thread::sleep(Duration::from_millis(5));
+            self.shell.frame();
+        }
+        self.shell.frame();
+    }
+}
+
+fn hides(commands: &[ViewportCommand]) -> bool {
+    commands.contains(&ViewportCommand::Visible(false))
+}
+
+fn shows(commands: &[ViewportCommand]) -> bool {
+    commands.contains(&ViewportCommand::Visible(true))
+}
+
+#[test]
+fn the_menus_and_the_status_bar_speak_the_chosen_language() {
+    let mut a = app(LanguageChoice::Ja);
+    let menus = a.shell.menus();
+    let titles: Vec<&str> = menus.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, ["ファイル", "表示", "メモ", "ヘルプ"]);
+    let file = &menus[0].items;
+    assert!(file.contains(&"新規".to_string()), "{file:?}");
+    assert!(file.contains(&"終了".to_string()), "{file:?}");
+    assert_eq!(menus[2].items, ["数える"]);
+    assert_eq!(a.shell.status_texts(), ["メモ"]);
+
+    // Switching asks the plugins again: their titles follow.
+    a.shell
+        .app
+        .run_command("shell.lang.en", &a.shell.ctx.clone());
+    a.shell.frame();
+    let menus = a.shell.menus();
+    let titles: Vec<&str> = menus.iter().map(|m| m.title.as_str()).collect();
+    assert_eq!(titles, ["File", "View", "Notes", "Help"]);
+    assert_eq!(menus[2].items, ["Count"]);
+    assert_eq!(a.shell.status_texts(), ["Notes"]);
+    // ...and the choice is kept for the next start.
+    let kept = Settings::load(&a.dir.path().join("shell.json"));
+    assert_eq!(kept.language, LanguageChoice::En);
+    set_lang(Lang::En);
+}
+
+#[test]
+fn closing_without_a_tray_ends_the_app() {
+    let mut a = app(LanguageChoice::En);
+    a.shell.press_close();
+    assert!(a.shell.has_exited());
+    assert!(!a.shell.is_hidden());
+}
+
+#[test]
+fn closing_with_a_tray_hides_and_the_tray_brings_it_back() {
+    let mut a = app(LanguageChoice::En);
+    a.tray_on.set(true);
+    let commands = a.shell.press_close();
+    assert!(
+        commands.contains(&ViewportCommand::CancelClose),
+        "{commands:?}"
+    );
+    assert!(a.shell.is_hidden());
+    assert!(!a.shell.has_exited());
+    // eframe runs only the logic while hidden: the window is told to hide there.
+    let commands = a.shell.hidden_tick();
+    assert!(hides(&commands), "{commands:?}");
+    assert!(a.shell.hidden_tick().is_empty(), "told once");
+
+    a.tray_asks.set(Some("open"));
+    let commands = a.shell.hidden_tick();
+    assert!(shows(&commands), "{commands:?}");
+    assert!(commands.contains(&ViewportCommand::Focus), "{commands:?}");
+    assert!(!a.shell.is_hidden());
+}
+
+#[test]
+fn a_second_launch_while_hidden_opens_its_file_in_a_new_tab_and_shows_the_window() {
+    let mut a = app(LanguageChoice::En);
+    a.tray_on.set(true);
+    let first = a.file("first.txt");
+    a.shell.launch_again(vec![first]);
+    a.settle();
+    assert_eq!(a.shell.app.tab_titles(0), ["first.txt"]);
+
+    a.shell.press_close();
+    a.shell.hidden_tick();
+    let second = a.file("second.txt");
+    a.shell.launch_again(vec![second]);
+    let commands = a.shell.hidden_tick();
+    assert!(shows(&commands), "{commands:?}");
+    a.settle();
+    assert_eq!(a.shell.app.tab_titles(0), ["first.txt", "second.txt"]);
+    assert_eq!(a.shell.app.active_title().as_deref(), Some("second.txt"));
+}
+
+#[test]
+fn quitting_from_the_tray_while_hidden_ends_the_app() {
+    let mut a = app(LanguageChoice::En);
+    a.tray_on.set(true);
+    a.shell.press_close();
+    a.shell.hidden_tick();
+    a.tray_asks.set(Some("quit"));
+    let commands = a.shell.hidden_tick();
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+    assert!(a.shell.has_exited());
+}
+
+#[test]
+fn ctrl_q_quits_even_with_a_tray() {
+    let mut a = app(LanguageChoice::En);
+    a.tray_on.set(true);
+    a.shell.press(Modifiers::COMMAND, Key::Q);
+    a.shell.frame();
+    assert!(a.shell.has_exited());
+}
