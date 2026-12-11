@@ -23,16 +23,14 @@ too_many_arguments = 5
 "crates/desk" = 7
 
 # Which crate may depend on which (Cargo.toml: [dependencies] and [build-dependencies]; tests may
-# reach anywhere). The look (desk-ui), the frame (desk), the sign-in (signin, no UI), and the
+# reach anywhere). The look (desk-ui), the frame (desk), and the
 # plugins (tray, update), which stay independent of each other.
 [layers.crates]
 nolumia-desk-ui = []
 nolumia-desk = ["nolumia-desk-ui"]
-nolumia-signin = []
 nolumia-tray = ["nolumia-desk-ui", "nolumia-desk"]
-nolumia-desk-update = ["nolumia-desk-ui", "nolumia-desk", "nolumia-signin"]
+nolumia-desk-update = ["nolumia-desk-ui", "nolumia-desk"]
 
 # Dependencies a crate may not take, by name. Sign-in is used without a window too.
 [layers.forbid_deps]
-nolumia-signin = ["egui*", "eframe"]
 nolumia-desk-ui = ["eframe", "windows*", "tray-icon", "nolumia-update"]
