@@ -37,6 +37,10 @@ use std::time::{Duration, Instant};
 use nolumia_desk::{tr, trf};
 
 pub use backend::{Backend, Found, NolumiaUpdate, startup};
+/// The app's assay client, when the feed wants a signed-in user.
+pub use nolumia_signin::SignInTarget;
+/// Who the app is, for installing and updating (nolumia-update).
+pub use nolumia_update::AppInfo;
 pub use plugin::{Status, UpdatePlugin};
 
 pub const FIRST_CHECK_AFTER: Duration = Duration::from_secs(60);
