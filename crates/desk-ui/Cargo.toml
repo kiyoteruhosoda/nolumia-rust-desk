@@ -1,0 +1,18 @@
+[package]
+name = "nolumia-desk-ui"
+version = "0.1.0"
+edition = "2024"
+description = "The look of the Nolumia desktop apps: palette, fonts, icons and small widgets"
+license = "MIT"
+repository = "https://github.com/kiyoteruhosoda/nolumia-desk"
+
+[lints]
+workspace = true
+
+[dependencies]
+egui = { version = "0.38", features = ["default_fonts"] }
+# Phosphor icons (MIT): the toolbar's pictures.
+egui-phosphor = "0.15"
+# Reads the faces' vertical metrics to line up their baselines.
+ab_glyph = "0.2"
+

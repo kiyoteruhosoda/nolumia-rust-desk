@@ -1,0 +1,40 @@
+# Coding rules checked by tools/rules/check.py (clippy covers the rest: see [workspace.lints] in
+# Cargo.toml and clippy.toml). Design: Wiki "Rust のコーディング規約を機械で守らせる計画".
+#
+# Only limits live here. What is still over a limit is not listed anywhere: every change
+# is compared with main, and nothing may get worse. Raising a value here fails the check.
+
+[size]
+file_lines = 800        # per source file
+test_file_lines = 1500  # under tests/, benches/, examples/
+struct_fields = 15      # named fields of one struct
+type_methods = 30       # functions in the inherent impl blocks of one type
+exclude = []
+
+# Thresholds every clippy.toml must carry (clippy does not merge them, so each copy is checked).
+[clippy]
+too_many_lines = 80
+excessive_nesting = 5      # impl and mod blocks count as a level: 3 levels inside a method
+too_many_arguments = 5
+
+# egui code nests closures (ui.horizontal(|ui| ...)), so the crates that draw get two more levels.
+[clippy.nesting_override]
+"crates/desk-ui" = 7
+"crates/desk" = 7
+"crates/tray" = 7
+"crates/update" = 7
+
+# Which crate may depend on which (Cargo.toml: [dependencies] and [build-dependencies]; tests may
+# reach anywhere). The look (desk-ui), the frame (desk), the sign-in (signin, no UI), and the
+# plugins (tray, update), which stay independent of each other.
+[layers.crates]
+nolumia-desk-ui = []
+nolumia-desk = ["nolumia-desk-ui"]
+nolumia-signin = []
+nolumia-tray = ["nolumia-desk-ui", "nolumia-desk"]
+nolumia-desk-update = ["nolumia-desk-ui", "nolumia-desk", "nolumia-signin"]
+
+# Dependencies a crate may not take, by name. Sign-in is used without a window too.
+[layers.forbid_deps]
+nolumia-signin = ["egui*", "eframe"]
+nolumia-desk-ui = ["eframe", "windows*", "tray-icon", "nolumia-update"]

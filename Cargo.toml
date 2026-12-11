@@ -1,0 +1,22 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/desk-ui",
+    "crates/desk",
+]
+
+[workspace.package]
+version = "0.1.0"
+
+[workspace.lints.clippy]
+too_many_lines = "warn"
+excessive_nesting = "warn"
+fn_params_excessive_bools = "warn"
+struct_excessive_bools = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+dbg_macro = "warn"
+todo = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
