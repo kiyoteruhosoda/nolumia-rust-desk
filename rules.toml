@@ -29,6 +29,7 @@ too_many_arguments = 5
 nolumia-desk-ui = []
 nolumia-desk = ["nolumia-desk-ui"]
 nolumia-signin = []
+nolumia-tray = ["nolumia-desk-ui", "nolumia-desk"]
 
 # Dependencies a crate may not take, by name. Sign-in is used without a window too.
 [layers.forbid_deps]
