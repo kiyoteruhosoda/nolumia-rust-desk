@@ -2113,6 +2113,7 @@ dependencies = [
 [[package]]
 name = "nolumia-signin"
 version = "0.1.0"
+source = "git+https://github.com/kiyoteruhosoda/nolumia-rust-signin?tag=v0.1.0#eaf07fe9c4be85cf99a79c60c8f4415859ce0d52"
 dependencies = [
  "base64",
  "getrandom 0.4.4",
@@ -2120,7 +2121,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
- "tempfile",
  "ureq",
  "url",
  "webbrowser",
@@ -2140,7 +2140,7 @@ dependencies = [
 [[package]]
 name = "nolumia-update"
 version = "0.2.0"
-source = "git+https://github.com/kiyoteruhosoda/nolumia-update?tag=v0.2.0#46df0f6a359038f9ed0de1a995c1a95e1c923460"
+source = "git+https://github.com/kiyoteruhosoda/nolumia-rust-update?tag=v0.2.0#46df0f6a359038f9ed0de1a995c1a95e1c923460"
 dependencies = [
  "semver",
  "serde",
@@ -4619,7 +4619,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d6f32a0ff4a9f6f01231eb2059cc85479330739333e0e58cadf03b6af2cca10"
 dependencies = [
  "cfg-if",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4953,7 +4953,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "zeroize",
  "zopfli",
 ]
