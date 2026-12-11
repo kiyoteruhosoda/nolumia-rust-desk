@@ -23,17 +23,7 @@ impl ShellApp {
     pub(super) fn dispatch_command(&mut self, id: &str, ctx: &egui::Context) {
         match id {
             "shell.new" => self.new_document(),
-            "shell.open" => {
-                let mut dialog = with_filters(rfd::FileDialog::new(), &self.open_filters());
-                if let Some(dir) = self.open_dialog_dir() {
-                    dialog = dialog.set_directory(dir);
-                }
-                if let Some(paths) = dialog.pick_files() {
-                    for path in paths {
-                        self.open_path(path, Place::Tab, ctx);
-                    }
-                }
-            }
+            "shell.open" => folders::open(self, ctx),
             "shell.save" => {
                 if let Some(a) = self.win.active {
                     self.save_tab(a, false);

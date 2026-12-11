@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 
 use eframe::egui;
 
+use crate::i18n::Words;
+
 /// What a tab shows.
 pub trait DocumentView: Any {
     /// Name for the tab, without the unsaved marker.
@@ -94,6 +96,56 @@ impl FileType {
     }
 }
 
+/// What a kind of document is opened from: a file, or a folder (a git
+/// repository, a project). See [`DocumentProvider::opens`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Opens {
+    #[default]
+    Files,
+    /// Each tab is a folder. When every kind of an app says so, the shell
+    /// becomes a folder app: File ▸ Open (Ctrl+O) picks folders and is on the
+    /// toolbar, the first screen and the recent list speak of folders in these
+    /// words, and what only makes sense for files goes away: New and its "+"
+    /// beside the tabs, Save, Save as, Save all, and the commands that show
+    /// invisible characters.
+    Folders(FolderWords),
+}
+
+/// How a folder app names what it opens, in both languages. [`Default`]
+/// speaks of plain folders; an app with folders of its own kind (git
+/// repositories) says so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FolderWords {
+    /// File ▸ Open and the first screen's button: "Open folder…".
+    pub open: Words,
+    /// The folder dialog's title.
+    pub dialog_title: Words,
+    /// The first screen's heading, while nothing is open.
+    pub heading: Words,
+    /// The line under the button: that a folder can be dragged in too.
+    pub hint: Words,
+    /// The recent list, on the first screen and in the File menu.
+    pub recent: Words,
+    /// Over the window while a folder is dragged onto it.
+    pub drop: Words,
+}
+
+impl Default for FolderWords {
+    fn default() -> Self {
+        Self {
+            open: Words::new("フォルダを開く…", "Open folder…"),
+            dialog_title: Words::new("開くフォルダを選ぶ", "Choose a folder to open"),
+            heading: Words::new("フォルダを開いてください", "Open a folder to start"),
+            hint: Words::new(
+                "フォルダをこの窓へドラッグしても開けます",
+                "You can also drag a folder onto this window",
+            ),
+            recent: Words::new("最近開いたフォルダ", "Recent folders"),
+            drop: Words::new("離すとこのフォルダを開きます", "Release to open the folder"),
+        }
+    }
+}
+
 /// Work done off the UI thread. Its result goes back to the same provider's
 /// [`DocumentProvider::finish`] on the UI thread.
 pub type LoadJob = Box<dyn FnOnce() -> Result<Box<dyn Any + Send>, String> + Send>;
@@ -112,6 +164,11 @@ pub trait DocumentProvider {
     /// File types the open dialog offers for this kind, after "All files".
     fn file_types(&self) -> Vec<FileType> {
         Vec::new()
+    }
+    /// What this kind opens: files (the default), or folders, which makes
+    /// the app a folder app when every kind says so ([`Opens::Folders`]).
+    fn opens(&self) -> Opens {
+        Opens::Files
     }
     /// Whether "New" means anything for this kind.
     fn can_create(&self) -> bool {

@@ -332,7 +332,7 @@ impl ShellApp {
         }
         if node.name == "File" {
             let recent = self.settings.recent_files.clone();
-            ui.menu_button(tr("最近使ったファイル", "Open recent"), |ui| {
+            ui.menu_button(folders::recent_menu_title(self), |ui| {
                 if recent.is_empty() {
                     ui.add_enabled(
                         false,

@@ -126,6 +126,24 @@ pub struct MenuTitle {
     pub en: &'static str,
 }
 
+/// A text an app hands the shell in both languages, shown in the one in use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Words {
+    pub ja: &'static str,
+    pub en: &'static str,
+}
+
+impl Words {
+    pub const fn new(ja: &'static str, en: &'static str) -> Self {
+        Self { ja, en }
+    }
+
+    /// The text in the language in use.
+    pub fn text(&self) -> &'static str {
+        tr(self.ja, self.en)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

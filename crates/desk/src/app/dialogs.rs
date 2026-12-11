@@ -201,6 +201,7 @@ impl ShellApp {
         let body = ui.style().text_styles[&egui::TextStyle::Body].size;
         let mut command = None;
         let mut open = None;
+        let words = folders::first_screen(self);
         ui.add_space((ui.available_height() * 0.22).max(24.0));
         ui.vertical_centered(|ui| {
             ui.set_max_width(ui.available_width().min(520.0));
@@ -225,21 +226,22 @@ impl ShellApp {
                 return;
             }
             ui.label(
-                RichText::new(tr("ここにファイルを落とせます", "Drop a file here"))
+                RichText::new(&words.heading)
                     .family(display)
                     .size(body * 2.2)
                     .color(p.ink),
             );
             ui.add_space(14.0);
             if ui
-                .add(theme::primary_button(
-                    ui,
-                    tr("ファイルを開く…", "Open file…"),
-                ))
+                .add(theme::primary_button(ui, &words.button))
                 .on_hover_text("Ctrl+O")
                 .clicked()
             {
                 command = Some("shell.open");
+            }
+            if let Some(hint) = &words.hint {
+                ui.add_space(8.0);
+                ui.label(RichText::new(hint).color(p.ink_dim));
             }
             if self.settings.recent_files.is_empty() {
                 return;
@@ -247,7 +249,7 @@ impl ShellApp {
             ui.add_space(30.0);
             ui.horizontal(|ui| {
                 ui.add_space(8.0);
-                theme::section_label(ui, tr("最近使ったファイル", "Recent"));
+                theme::section_label(ui, &words.recent);
             });
             ui.add_space(2.0);
             for path in &self.settings.recent_files {

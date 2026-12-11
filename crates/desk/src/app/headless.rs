@@ -162,6 +162,16 @@ impl Headless {
         shown
     }
 
+    /// What the first screen (no tab open) says.
+    pub fn first_screen(&self) -> folders::FirstScreen {
+        folders::first_screen(&self.app)
+    }
+
+    /// Whether the tab bar has its "+" for a new tab.
+    pub fn has_new_tab_button(&self) -> bool {
+        folders::new_tab_button(&self.app)
+    }
+
     /// The text of the status bar's plugin items, left to right.
     pub fn status_texts(&mut self) -> Vec<String> {
         let mut texts = Vec::new();
