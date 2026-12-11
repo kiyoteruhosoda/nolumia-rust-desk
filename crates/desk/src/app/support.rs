@@ -233,7 +233,7 @@ pub(super) fn moved_index(index: usize, from: usize, to: usize) -> usize {
 }
 
 /// Shown over the whole window while files are dragged over it.
-pub(super) fn drop_overlay(ctx: &egui::Context) {
+pub(super) fn drop_overlay(ctx: &egui::Context, text: &str) {
     if ctx.input(|i| i.raw.hovered_files.is_empty()) {
         return;
     }
@@ -253,7 +253,7 @@ pub(super) fn drop_overlay(ctx: &egui::Context) {
     painter.text(
         screen.center(),
         egui::Align2::CENTER_CENTER,
-        tr("ここに落とすと開きます", "Drop to open"),
+        text,
         egui::FontId::new(26.0, egui::FontFamily::Name(theme::DISPLAY_FAMILY.into())),
         p.ink,
     );

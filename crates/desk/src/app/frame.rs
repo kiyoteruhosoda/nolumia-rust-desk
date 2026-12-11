@@ -185,7 +185,7 @@ impl ShellApp {
         self.show_about(ctx);
         self.show_close_prompt(ctx);
         self.show_palette(ctx);
-        drop_overlay(ctx);
+        drop_overlay(ctx, folders::drop_text(self));
         self.show_drop_target(ctx);
         self.apply_actions(ctx);
         // What was drawn this frame may have changed what can run (a first

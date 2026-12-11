@@ -26,8 +26,8 @@ use nolumia_desk::headless::Headless;
 use nolumia_desk::i18n::{Lang, LanguageChoice, set_lang};
 use nolumia_desk::settings::Settings;
 use nolumia_desk::{
-    Action, Actions, CommandSpec, Cx, DocumentProvider, DocumentView, LoadJob, MenuTitle, Plugin,
-    PluginInfo, ShellConfig, tr,
+    Action, Actions, CommandSpec, Cx, DocumentProvider, DocumentView, FolderWords, LoadJob,
+    MenuTitle, Opens, Plugin, PluginInfo, ShellConfig, Words, tr,
 };
 
 /// A text file, read whole.
@@ -313,4 +313,208 @@ fn ctrl_q_quits_even_with_a_tray() {
     a.shell.press(Modifiers::COMMAND, Key::Q);
     a.shell.frame();
     assert!(a.shell.has_exited());
+}
+
+/// A kind of document that is a folder, as a git client's repositories are.
+struct Folders;
+
+impl DocumentProvider for Folders {
+    fn kind(&self) -> &'static str {
+        "folder"
+    }
+    fn bid(&self, path: &Path) -> u8 {
+        u8::from(path.is_dir())
+    }
+    fn load(&self, path: &Path) -> LoadJob {
+        let path = path.to_path_buf();
+        Box::new(move || Ok(Box::new(path) as Box<dyn Any + Send>))
+    }
+    fn finish(&self, loaded: Box<dyn Any + Send>) -> Box<dyn DocumentView> {
+        let path = *loaded.downcast::<PathBuf>().unwrap();
+        let title = path.file_name().unwrap().to_string_lossy().to_string();
+        Box::new(Note {
+            path: Some(path),
+            title,
+        })
+    }
+    fn opens(&self) -> Opens {
+        Opens::Folders(FolderWords {
+            open: Words::new("リポジトリを開く…", "Open repository…"),
+            heading: Words::new("リポジトリを開いてください", "Open a repository to start"),
+            ..FolderWords::default()
+        })
+    }
+}
+
+struct FoldersPlugin;
+
+impl Plugin for FoldersPlugin {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            id: "folders",
+            name: "Folders",
+            description: "",
+            default_enabled: true,
+            required: true,
+        }
+    }
+    fn providers(&mut self) -> Vec<Box<dyn DocumentProvider>> {
+        vec![Box::new(Folders)]
+    }
+}
+
+fn folder_app(lang: LanguageChoice) -> Headless {
+    // Kept until the test process ends: the shell writes its settings there.
+    let dir = tempfile::tempdir().unwrap().keep();
+    Headless::new(ShellConfig {
+        app_name: "DeskFolders",
+        version: "1.2.3",
+        plugins: vec![Box::new(FoldersPlugin)],
+        open_paths: Vec::new(),
+        initial_settings: Some(Settings {
+            language: lang,
+            ..Settings::default()
+        }),
+        settings_path: Some(dir.join("shell.json")),
+    })
+}
+
+#[test]
+fn a_folder_app_opens_folders_in_its_own_words_and_has_no_file_commands() {
+    let mut shell = folder_app(LanguageChoice::Ja);
+    let file = shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "ファイル")
+        .unwrap();
+    assert!(
+        file.items.contains(&"リポジトリを開く…".to_string()),
+        "{:?}",
+        file.items
+    );
+    assert!(
+        file.items.contains(&"読み直す".to_string()),
+        "{:?}",
+        file.items
+    );
+    for gone in ["新規", "開く…", "保存", "名前を付けて保存…", "すべて保存"]
+    {
+        assert!(
+            !file.items.contains(&gone.to_string()),
+            "{gone}: {:?}",
+            file.items
+        );
+    }
+    let view = shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "表示")
+        .unwrap();
+    for gone in [
+        "空白を表示",
+        "改行を表示",
+        "制御文字を表示",
+        "不正なバイトを表示",
+    ] {
+        assert!(
+            !view.items.contains(&gone.to_string()),
+            "{gone}: {:?}",
+            view.items
+        );
+    }
+    assert!(shell.app.is_on_toolbar("shell.open"), "Open is a button");
+    assert!(!shell.has_new_tab_button());
+    assert_eq!(shell.app.document_count(), 0, "no blank tab to start with");
+
+    let first = shell.first_screen();
+    assert_eq!(first.heading, "リポジトリを開いてください");
+    assert_eq!(first.button, "リポジトリを開く…");
+    assert_eq!(
+        first.hint.as_deref(),
+        Some("フォルダをこの窓へドラッグしても開けます")
+    );
+    assert_eq!(first.recent, "最近開いたフォルダ");
+
+    // Both languages: the app's words follow the switch.
+    shell.app.run_command("shell.lang.en", &shell.ctx.clone());
+    shell.frame();
+    let first = shell.first_screen();
+    assert_eq!(first.heading, "Open a repository to start");
+    assert_eq!(first.button, "Open repository…");
+    let file = shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "File")
+        .unwrap();
+    assert!(
+        file.items.contains(&"Open repository…".to_string()),
+        "{:?}",
+        file.items
+    );
+    assert!(
+        !file.items.contains(&"Save".to_string()),
+        "{:?}",
+        file.items
+    );
+    set_lang(Lang::En);
+}
+
+#[test]
+fn a_folder_app_opens_a_folder_given_to_it() {
+    let mut shell = folder_app(LanguageChoice::En);
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("work");
+    std::fs::create_dir(&folder).unwrap();
+    shell.launch_again(vec![folder]);
+    let until = Instant::now() + Duration::from_secs(5);
+    while shell.app.tab_titles(0) != ["work"] {
+        assert!(Instant::now() < until, "the folder did not open");
+        std::thread::sleep(Duration::from_millis(5));
+        shell.frame();
+    }
+    assert!(!shell.has_new_tab_button(), "still no + with a tab open");
+}
+
+#[test]
+fn a_file_app_keeps_its_file_commands_first_screen_and_new_tab_button() {
+    let a = app(LanguageChoice::Ja);
+    let file = a
+        .shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "ファイル")
+        .unwrap();
+    for kept in [
+        "新規",
+        "開く…",
+        "保存",
+        "名前を付けて保存…",
+        "すべて保存",
+        "ディスクから読み直す",
+    ] {
+        assert!(
+            file.items.contains(&kept.to_string()),
+            "{kept}: {:?}",
+            file.items
+        );
+    }
+    let view = a
+        .shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "表示")
+        .unwrap();
+    assert!(
+        view.items.contains(&"空白を表示".to_string()),
+        "{:?}",
+        view.items
+    );
+    assert!(!a.shell.app.is_on_toolbar("shell.open"));
+    assert!(a.shell.has_new_tab_button());
+    let first = a.shell.first_screen();
+    assert_eq!(first.heading, "ここにファイルを落とせます");
+    assert_eq!(first.button, "ファイルを開く…");
+    assert_eq!(first.hint, None);
+    assert_eq!(first.recent, "最近使ったファイル");
+    set_lang(Lang::En);
 }

@@ -28,6 +28,21 @@ Every crate of one app names **the same tag**. An app's `main` does four things:
 `nolumia_desk_update::startup` handle install and update runs, `instance::claim` (a second
 launch hands its files over and ends), list the plugins, and `ShellApp::new` + `accept_requests`.
 
+### Apps that open folders
+
+An app whose tabs are folders (CancelCheck's git repositories) says so from its document kind:
+`DocumentProvider::opens` returns `Opens::Folders(FolderWords { .. })`, with its own names for
+what it opens in Japanese and English (`Words::new(ja, en)`; `FolderWords::default()` speaks of
+plain folders). When every kind of an app opens folders:
+
+- File ▸ Open (Ctrl+O) picks folders, is named in the app's words and is on the toolbar
+- the first screen asks for a folder in those words, with a line saying one can be dragged in,
+  and lists recent folders
+- New and its "+" beside the tabs, Save, Save as, Save all and the commands that show invisible
+  characters are left out; Reload is called just "Reload"
+
+An app that opens files (RustEdit, RustLogView) keeps all of these as they were.
+
 ## How the library is managed
 
 - **One repository, one version.** All crates move together and are released by a git tag
@@ -55,7 +70,7 @@ Update this list when an app moves to a new tag (Renovate's PR in the app is the
 | rustbase (the template) | v0.1.0 |
 | RustEdit | not yet: its own copy of the frame (moving: nolumiatask #1273) |
 | ArcFolder | not yet (nolumiatask #1273) |
-| CancelCheck | not yet (nolumiatask #1273) |
+| CancelCheck | v0.1.3 (a folder app) |
 
 ## Making a release
 

@@ -15,8 +15,7 @@ impl ShellApp {
         let mut rects = Vec::with_capacity(self.win.docs.len());
         let bar = ui.max_rect();
         let dragging = self.win.drag.as_ref().map(|d| d.tab);
-        let can_create = (0..self.providers.len())
-            .any(|i| self.provider_on(i) && self.providers[i].can_create());
+        let can_create = folders::new_tab_button(self);
         // A tab that came to the front (opened, switched to, or left in
         // front by a close) scrolls into view, so it is never active out of
         // sight. A file that starts loading shows its place the same way.

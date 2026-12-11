@@ -28,6 +28,8 @@ mod frame;
 mod commands;
 mod dialogs;
 mod documents;
+mod folders;
+pub use folders::FirstScreen;
 pub mod headless;
 mod hidden;
 mod menus;
@@ -519,6 +521,9 @@ impl ShellApp {
             .any(|i| self.provider_on(i) && self.providers[i].can_create());
         let mut commands = shell_commands();
         commands.retain(|c| can_create || c.id != "shell.new");
+        if let Some(words) = folders::folder_words(self) {
+            folders::adapt_commands(&mut commands, &words);
+        }
         let mut owners = vec![None; commands.len()];
         for (index, loaded) in self.plugins.iter().enumerate() {
             if loaded.enabled {
