@@ -41,7 +41,8 @@ launch hands its files over and ends), list the plugins, and `ShellApp::new` + `
 - **Fixes are made here, not in an app.** An app that needs the frame to change opens an issue
   (or a PR) here; the app gets it with the next tag. No app keeps a copy of a part of this library.
 - **Moving apps on is Renovate's job.** Renovate reads `git` + `tag` dependencies of
-  Cargo and opens a PR in each app when a new tag appears; the app's CI decides whether it goes in.
+  Cargo (it lists them as `nolumia-desk v0.1.0` and so on) and opens a PR in each app when a new
+  tag appears; the app's CI decides whether it goes in.
 - **Release notes**: each tag's GitHub release lists what changed, in words an app's owner can
   act on (what to change in the app for a MAJOR/MINOR step).
 
@@ -60,5 +61,6 @@ Update this list when an app moves to a new tag (Renovate's PR in the app is the
 
 1. Merge to `main` with CI green.
 2. Raise the version in every crate's `Cargo.toml` (and the `version` of path dependencies).
+   A release that changes only documentation or CI is still a PATCH step, so apps stay in step.
 3. Tag `vX.Y.Z` on that commit and push the tag; write the release notes in the GitHub release.
 4. Update the table above once the apps are moved.
