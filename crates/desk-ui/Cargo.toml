@@ -1,6 +1,6 @@
 [package]
 name = "nolumia-desk-ui"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "The look of the Nolumia desktop apps: palette, fonts, icons and small widgets"
 license = "MIT"

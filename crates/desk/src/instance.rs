@@ -9,7 +9,7 @@
 //! fills, so its tests feed requests through a plain channel.
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
@@ -21,15 +21,41 @@ pub struct OpenRequest {
 
 impl OpenRequest {
     /// From command-line arguments, made absolute: the running copy has its
-    /// own working folder.
+    /// own working folder. A URL (`myapp://open?id=1`, from a link the app
+    /// registered for) is passed on as given: made "absolute" it would turn
+    /// into a file in the working folder, with its slashes turned around on
+    /// Windows. A provider takes it by [`crate::DocumentProvider::bid`].
     pub fn from_args(args: impl IntoIterator<Item = PathBuf>) -> Self {
         Self {
             paths: args
                 .into_iter()
-                .map(|p| std::path::absolute(&p).unwrap_or(p))
+                .map(|p| {
+                    if is_url(&p) {
+                        p
+                    } else {
+                        std::path::absolute(&p).unwrap_or(p)
+                    }
+                })
                 .collect(),
         }
     }
+}
+
+/// Whether an argument is a URL: a scheme of two or more letters, digits,
+/// `+`, `-` or `.` (starting with a letter) and a colon. One letter and a
+/// colon is a Windows drive (`C:\notes.txt`), not a scheme.
+pub fn is_url(arg: &Path) -> bool {
+    let Some(text) = arg.to_str() else {
+        return false;
+    };
+    let Some((scheme, _)) = text.split_once(':') else {
+        return false;
+    };
+    scheme.len() >= 2
+        && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
 }
 
 /// What [`claim`] found.
@@ -419,6 +445,19 @@ mod tests {
         let request = OpenRequest::from_args([PathBuf::from("notes.txt")]);
         assert!(request.paths[0].is_absolute());
         assert!(request.paths[0].ends_with("notes.txt"));
+    }
+
+    #[test]
+    fn urls_are_passed_on_as_given() {
+        let link =
+            PathBuf::from("teamtabs://open?url=https%3A%2F%2Fteams.microsoft.com%2Fl%2Fchat");
+        let request = OpenRequest::from_args([link.clone(), PathBuf::from("notes.txt")]);
+        assert_eq!(request.paths[0], link);
+        assert!(request.paths[1].is_absolute());
+        assert!(is_url(Path::new("mailto:someone@example.com")));
+        assert!(!is_url(Path::new("C:\\notes.txt")));
+        assert!(!is_url(Path::new("notes.txt")));
+        assert!(!is_url(Path::new("/tmp/a:b.txt")));
     }
 
     #[test]

@@ -2075,7 +2075,7 @@ checksum = "2bf50223579dc7cdcfb3bfcacf7069ff68243f8c363f62ffa99cf000a6b9c451"
 
 [[package]]
 name = "nolumia-desk"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eframe",
  "egui",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "nolumia-desk-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "ab_glyph",
  "egui",
@@ -2099,7 +2099,7 @@ dependencies = [
 
 [[package]]
 name = "nolumia-desk-update"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "egui",
  "nolumia-desk",
@@ -2128,7 +2128,7 @@ dependencies = [
 
 [[package]]
 name = "nolumia-tray"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "egui",
  "nolumia-desk",
