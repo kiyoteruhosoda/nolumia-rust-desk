@@ -260,6 +260,13 @@ pub(super) fn drop_overlay(ctx: &egui::Context) {
 }
 
 pub(super) fn shell_commands() -> Vec<CommandSpec> {
+    let mut commands = file_commands();
+    commands.extend(view_commands());
+    commands.extend(other_commands());
+    commands
+}
+
+fn file_commands() -> Vec<CommandSpec> {
     use egui::{Key, Modifiers};
     let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
     vec![
@@ -296,12 +303,13 @@ pub(super) fn shell_commands() -> Vec<CommandSpec> {
             .icon(nolumia_desk_ui::icons::X)
             .menu("File")
             .shortcut(Shortcut::ctrl(Key::W)),
-        CommandSpec::new("shell.next_tab", tr("次のタブ", "Next tab"))
-            .shortcut(Shortcut::ctrl(Key::Tab)),
-        CommandSpec::new("shell.prev_tab", tr("前のタブ", "Previous tab"))
-            .shortcut(Shortcut::new(ctrl_shift, Key::Tab)),
-        CommandSpec::new("shell.palette", tr("コマンド…", "Commands…"))
-            .shortcut(Shortcut::new(ctrl_shift, Key::P)),
+    ]
+}
+
+fn view_commands() -> Vec<CommandSpec> {
+    use egui::{Key, Modifiers};
+    let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+    vec![
         CommandSpec::new(
             "shell.toggle_panel",
             tr("サイドパネルの表示・非表示", "Show or hide side panel"),
@@ -346,6 +354,20 @@ pub(super) fn shell_commands() -> Vec<CommandSpec> {
         )
         .icon(nolumia_desk_ui::icons::WARNING_OCTAGON)
         .menu("View"),
+    ]
+}
+
+/// Tabs, the palette, and what only the palette and the View menu's own entries offer.
+fn other_commands() -> Vec<CommandSpec> {
+    use egui::{Key, Modifiers};
+    let ctrl_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+    vec![
+        CommandSpec::new("shell.next_tab", tr("次のタブ", "Next tab"))
+            .shortcut(Shortcut::ctrl(Key::Tab)),
+        CommandSpec::new("shell.prev_tab", tr("前のタブ", "Previous tab"))
+            .shortcut(Shortcut::new(ctrl_shift, Key::Tab)),
+        CommandSpec::new("shell.palette", tr("コマンド…", "Commands…"))
+            .shortcut(Shortcut::new(ctrl_shift, Key::P)),
         CommandSpec::new(
             "shell.theme.system",
             tr("テーマ: システムに合わせる", "Theme: System"),

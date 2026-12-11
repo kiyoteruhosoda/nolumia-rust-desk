@@ -360,31 +360,7 @@ impl ShellApp {
             });
         }
         if node.name == "View" {
-            ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
-                self.show_toolbar_menu(ui)
-            });
-            // ⚠ A submenu, not a combo box: pressing on a combo box's list lands
-            // outside the menu, which closes it before the click completes.
-            ui.menu_button(tr("テーマ", "Theme"), |ui| {
-                for choice in ThemeChoice::ALL {
-                    if ui
-                        .radio_value(&mut self.settings.theme, choice, choice.label())
-                        .clicked()
-                    {
-                        ui.close();
-                    }
-                }
-            });
-            ui.menu_button(tr("言語 (Language)", "Language (言語)"), |ui| {
-                for choice in i18n::LanguageChoice::ALL {
-                    if ui
-                        .radio_value(&mut self.settings.language, choice, choice.label())
-                        .clicked()
-                    {
-                        ui.close();
-                    }
-                }
-            });
+            view_menu_extras(self, ui);
         }
         for child in &node.children {
             if !self.node_has_visible(child) {
@@ -395,4 +371,33 @@ impl ShellApp {
             });
         }
     }
+}
+
+/// View ▸ Toolbar, Theme and Language: the shell's own submenus.
+fn view_menu_extras(app: &mut ShellApp, ui: &mut egui::Ui) {
+    ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
+        app.show_toolbar_menu(ui)
+    });
+    // ⚠ A submenu, not a combo box: pressing on a combo box's list lands
+    // outside the menu, which closes it before the click completes.
+    ui.menu_button(tr("テーマ", "Theme"), |ui| {
+        for choice in ThemeChoice::ALL {
+            if ui
+                .radio_value(&mut app.settings.theme, choice, choice.label())
+                .clicked()
+            {
+                ui.close();
+            }
+        }
+    });
+    ui.menu_button(tr("言語 (Language)", "Language (言語)"), |ui| {
+        for choice in i18n::LanguageChoice::ALL {
+            if ui
+                .radio_value(&mut app.settings.language, choice, choice.label())
+                .clicked()
+            {
+                ui.close();
+            }
+        }
+    });
 }

@@ -5,6 +5,7 @@ members = [
     "crates/desk",
     "crates/signin",
     "crates/tray",
+    "crates/update",
 ]
 
 [workspace.lints.clippy]
