@@ -75,14 +75,16 @@ impl ShellApp {
             .position(|p| p.enabled && p.plugin.sidebar_title().is_some())
     }
 
-    /// The column on the left, beside every tab (VS Code's Explorer).
+    /// The column on the left, beside every tab (VS Code's Explorer). When it
+    /// holds the tabs ([`crate::Plugin::tabs_in_sidebar`]) it cannot be closed.
     pub(super) fn show_sidebar(&mut self, ui: &mut egui::Ui) {
-        if self.win.sidebar_hidden {
-            return;
-        }
         let Some(index) = self.sidebar_plugin() else {
             return;
         };
+        let holds_tabs = self.plugins[index].plugin.tabs_in_sidebar();
+        if self.win.sidebar_hidden && !holds_tabs {
+            return;
+        }
         let title = self.plugins[index]
             .plugin
             .sidebar_title()
@@ -91,22 +93,15 @@ impl ShellApp {
             .default_size(240.0)
             .min_size(140.0)
             .show(ui, |ui| {
-                let mut close = false;
-                ui.horizontal(|ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        close = ui
-                            .add(egui::Button::new("✕").frame(false))
-                            .on_hover_text(tr(
-                                "サイドバーを閉じる (Ctrl+Shift+E)",
-                                "Close sidebar (Ctrl+Shift+E)",
-                            ))
-                            .clicked();
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            theme::section_label(ui, &title);
-                        });
-                    });
-                });
-                ui.separator();
+                let close = if holds_tabs {
+                    if !title.is_empty() {
+                        theme::section_label(ui, &title);
+                        ui.separator();
+                    }
+                    false
+                } else {
+                    sidebar_header(ui, &title)
+                };
                 if close {
                     self.win.sidebar_hidden = true;
                     self.win.focus_document = true;
@@ -181,6 +176,7 @@ impl ShellApp {
         }
         let mut open = true;
         let mut toggled: Vec<(usize, bool)> = Vec::new();
+        let pages = folders::opens_pages(self);
         egui::Window::new(tr("設定", "Settings"))
             .id(egui::Id::unique("settings_window"))
             .collapsible(false)
@@ -222,59 +218,9 @@ impl ShellApp {
                                     }
                                 });
                                 ui.end_row();
-                                ui.label(tr("フォント", "Font"));
-                                egui::ComboBox::from_id_salt("font_choice")
-                                    .selected_text(self.settings.font.label())
-                                    .show_ui(ui, |ui| {
-                                        for font in settings::FontSetting::ALL {
-                                            ui.selectable_value(
-                                                &mut self.settings.font,
-                                                font,
-                                                font.label(),
-                                            );
-                                        }
-                                    });
-                                ui.end_row();
-                                ui.label(tr("文字の大きさ", "Font size"));
-                                ui.horizontal(|ui| {
-                                    ui.add(
-                                        egui::DragValue::new(&mut self.settings.font_size)
-                                            .speed(0.5)
-                                            .range(
-                                                settings::MIN_FONT_SIZE..=settings::MAX_FONT_SIZE,
-                                            ),
-                                    );
-                                    if ui.button(tr("元に戻す", "Reset")).clicked() {
-                                        self.settings.font_size = settings::DEFAULT_FONT_SIZE;
-                                    }
-                                });
-                                ui.end_row();
-                                ui.label(tr("表示", "Show"));
-                                ui.vertical(|ui| {
-                                    ui.checkbox(
-                                        &mut self.settings.shown.show_whitespace,
-                                        tr("空白", "Whitespace"),
-                                    );
-                                    ui.checkbox(
-                                        &mut self.settings.shown.show_line_endings,
-                                        tr("改行", "Line endings"),
-                                    );
-                                    ui.checkbox(
-                                        &mut self.settings.shown.show_control_chars,
-                                        tr("制御文字", "Control characters"),
-                                    );
-                                    ui.checkbox(
-                                        &mut self.settings.shown.show_invalid_bytes,
-                                        tr("不正なバイト", "Invalid bytes"),
-                                    );
-                                });
-                                ui.end_row();
-                                ui.label(tr("起動したとき", "On launch"));
-                                ui.checkbox(
-                                    &mut self.settings.reopen_tabs,
-                                    tr("前回のタブを開き直す", "Reopen the last tabs"),
-                                );
-                                ui.end_row();
+                                if !pages {
+                                    file_settings(&mut self.settings, ui);
+                                }
                             });
                         for i in 0..self.plugins.len() {
                             if !self.plugins[i].enabled || !self.plugins[i].plugin.has_settings() {
@@ -339,4 +285,74 @@ impl ShellApp {
         }
         self.rebuild_commands();
     }
+}
+
+/// The settings rows that only mean something for documents read from disk:
+/// fonts, invisible characters, reopening the last tabs. A page app has none.
+fn file_settings(values: &mut Settings, ui: &mut egui::Ui) {
+    ui.label(tr("フォント", "Font"));
+    egui::ComboBox::from_id_salt("font_choice")
+        .selected_text(values.font.label())
+        .show_ui(ui, |ui| {
+            for font in settings::FontSetting::ALL {
+                ui.selectable_value(&mut values.font, font, font.label());
+            }
+        });
+    ui.end_row();
+    ui.label(tr("文字の大きさ", "Font size"));
+    ui.horizontal(|ui| {
+        ui.add(
+            egui::DragValue::new(&mut values.font_size)
+                .speed(0.5)
+                .range(settings::MIN_FONT_SIZE..=settings::MAX_FONT_SIZE),
+        );
+        if ui.button(tr("元に戻す", "Reset")).clicked() {
+            values.font_size = settings::DEFAULT_FONT_SIZE;
+        }
+    });
+    ui.end_row();
+    ui.label(tr("表示", "Show"));
+    ui.vertical(|ui| {
+        ui.checkbox(&mut values.shown.show_whitespace, tr("空白", "Whitespace"));
+        ui.checkbox(
+            &mut values.shown.show_line_endings,
+            tr("改行", "Line endings"),
+        );
+        ui.checkbox(
+            &mut values.shown.show_control_chars,
+            tr("制御文字", "Control characters"),
+        );
+        ui.checkbox(
+            &mut values.shown.show_invalid_bytes,
+            tr("不正なバイト", "Invalid bytes"),
+        );
+    });
+    ui.end_row();
+    ui.label(tr("起動したとき", "On launch"));
+    ui.checkbox(
+        &mut values.reopen_tabs,
+        tr("前回のタブを開き直す", "Reopen the last tabs"),
+    );
+    ui.end_row();
+}
+
+/// The sidebar's title with its close button; whether it was pressed.
+fn sidebar_header(ui: &mut egui::Ui, title: &str) -> bool {
+    let mut close = false;
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            close = ui
+                .add(egui::Button::new("✕").frame(false))
+                .on_hover_text(tr(
+                    "サイドバーを閉じる (Ctrl+Shift+E)",
+                    "Close sidebar (Ctrl+Shift+E)",
+                ))
+                .clicked();
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                theme::section_label(ui, title);
+            });
+        });
+    });
+    ui.separator();
+    close
 }

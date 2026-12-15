@@ -201,6 +201,10 @@ impl ShellApp {
         let body = ui.style().text_styles[&egui::TextStyle::Body].size;
         let mut command = None;
         let mut open = None;
+        // A page app has nothing to open from disk; its own pages fill the window.
+        if folders::opens_pages(self) {
+            return None;
+        }
         let words = folders::first_screen(self);
         ui.add_space((ui.available_height() * 0.22).max(24.0));
         ui.vertical_centered(|ui| {

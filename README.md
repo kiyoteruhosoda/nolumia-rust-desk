@@ -43,6 +43,23 @@ plain folders). When every kind of an app opens folders:
 
 An app that opens files (RustEdit, RustLogView) keeps all of these as they were.
 
+### Apps that open pages
+
+An app whose tabs are pages of its own (TeamTabs' web pages) returns `Opens::Pages` from
+`DocumentProvider::opens`. When every kind of an app says so, what only files and folders have
+is left out: New, Open, the recent list, Save, Save as, Save all, Reload from disk (F5 and
+Ctrl+O are free for the app), the commands and settings that show invisible characters, the font
+settings, reopening the last tabs, the toolbar, the first screen's button and dropping files on
+the window. The commands to show a side panel or a sidebar go too when no plugin offers one.
+Theme, language and the plugins' own settings stay.
+
+### Tabs in the sidebar
+
+A plugin whose sidebar lists the tabs itself (grouped, or in a tree) says so with
+`Plugin::tabs_in_sidebar`. The shell then draws no tab bar, and the sidebar is always there (no
+close button, no View command to hide it). The plugin switches tabs with `Action::OpenPath` of a
+tab's path and closes the one in front with the command `shell.close_tab`.
+
 ## How the library is managed
 
 - **One repository, one version.** All crates move together and are released by a git tag
@@ -71,6 +88,7 @@ Update this list when an app moves to a new tag (Renovate's PR in the app is the
 | RustEdit | not yet: its own copy of the frame (moving: nolumiatask #1273) |
 | ArcFolder | not yet (nolumiatask #1273) |
 | CancelCheck | v0.1.3 (a folder app) |
+| TeamTabs | v0.1.4 (a page app, tabs in the sidebar) |
 
 ## Making a release
 

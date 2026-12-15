@@ -518,3 +518,183 @@ fn a_file_app_keeps_its_file_commands_first_screen_and_new_tab_button() {
     assert_eq!(first.recent, "最近使ったファイル");
     set_lang(Lang::En);
 }
+
+/// A kind of document that is a page of the app's own, at `page:<name>`.
+struct Pages;
+
+impl DocumentProvider for Pages {
+    fn kind(&self) -> &'static str {
+        "page"
+    }
+    fn bid(&self, path: &Path) -> u8 {
+        if path.to_string_lossy().starts_with("page:") {
+            200
+        } else {
+            0
+        }
+    }
+    fn load(&self, path: &Path) -> LoadJob {
+        let path = path.to_path_buf();
+        Box::new(move || Ok(Box::new(path) as Box<dyn Any + Send>))
+    }
+    fn finish(&self, loaded: Box<dyn Any + Send>) -> Box<dyn DocumentView> {
+        let path = *loaded.downcast::<PathBuf>().unwrap();
+        let title = path
+            .to_string_lossy()
+            .trim_start_matches("page:")
+            .to_string();
+        Box::new(Note {
+            path: Some(path),
+            title,
+        })
+    }
+    fn opens(&self) -> Opens {
+        Opens::Pages
+    }
+}
+
+/// Brings the pages; with `in_sidebar`, its sidebar holds the tabs.
+struct PagesPlugin {
+    in_sidebar: bool,
+}
+
+impl Plugin for PagesPlugin {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            id: "pages",
+            name: "Pages",
+            description: "",
+            default_enabled: true,
+            required: true,
+        }
+    }
+    fn providers(&mut self) -> Vec<Box<dyn DocumentProvider>> {
+        vec![Box::new(Pages)]
+    }
+    fn sidebar_title(&self) -> Option<String> {
+        self.in_sidebar.then(String::new)
+    }
+    fn tabs_in_sidebar(&self) -> bool {
+        self.in_sidebar
+    }
+}
+
+fn page_app(in_sidebar: bool) -> Headless {
+    let dir = tempfile::tempdir().unwrap().keep();
+    Headless::new(ShellConfig {
+        app_name: "DeskPages",
+        version: "1.2.3",
+        plugins: vec![Box::new(PagesPlugin { in_sidebar })],
+        open_paths: Vec::new(),
+        initial_settings: Some(Settings {
+            language: LanguageChoice::Ja,
+            ..Settings::default()
+        }),
+        settings_path: Some(dir.join("shell.json")),
+    })
+}
+
+/// Frames until the pages being opened are open.
+fn settle(shell: &mut Headless) {
+    let until = Instant::now() + Duration::from_secs(5);
+    shell.frame();
+    while shell.app.pending_count() > 0 {
+        assert!(Instant::now() < until, "pages did not open");
+        std::thread::sleep(Duration::from_millis(5));
+        shell.frame();
+    }
+    shell.frame();
+}
+
+#[test]
+fn a_page_app_has_nothing_for_files_folders_or_text() {
+    let mut shell = page_app(false);
+    shell.frame();
+    let items = |shell: &Headless, title: &str| {
+        shell
+            .menus()
+            .into_iter()
+            .find(|m| m.title == title)
+            .map(|m| m.items)
+            .unwrap_or_default()
+    };
+    let file = items(&shell, "ファイル");
+    for gone in [
+        "新規",
+        "開く…",
+        "保存",
+        "名前を付けて保存…",
+        "すべて保存",
+        "ディスクから読み直す",
+    ] {
+        assert!(!file.contains(&gone.to_string()), "{gone}: {file:?}");
+    }
+    assert!(file.contains(&"タブを閉じる".to_string()), "{file:?}");
+    let view = items(&shell, "表示");
+    for gone in [
+        "空白を表示",
+        "改行を表示",
+        "制御文字を表示",
+        "不正なバイトを表示",
+        "サイドパネルの表示・非表示",
+        "サイドバーの表示・非表示",
+    ] {
+        assert!(!view.contains(&gone.to_string()), "{gone}: {view:?}");
+    }
+    assert!(view.contains(&"設定…".to_string()), "{view:?}");
+    assert!(!shell.shows_toolbar());
+    assert!(!shell.has_file_settings());
+    assert!(!shell.has_new_tab_button());
+    // Without a sidebar for the tabs, the shell's tab bar holds them.
+    assert!(shell.shows_tab_bar());
+    // F5 and Ctrl+O are free for the app.
+    assert!(!shell.app.is_command_available("shell.reload"));
+    assert!(!shell.app.is_command_available("shell.open"));
+}
+
+#[test]
+fn a_file_app_keeps_its_file_settings_and_tab_bar() {
+    let mut a = app(LanguageChoice::Ja);
+    a.shell.frame();
+    assert!(a.shell.has_file_settings());
+    assert!(a.shell.shows_tab_bar());
+    assert!(a.shell.shows_toolbar());
+}
+
+#[test]
+fn tabs_in_a_sidebar_replace_the_tab_bar_and_the_sidebar_stays() {
+    let mut shell = page_app(true);
+    settle(&mut shell);
+    assert!(!shell.shows_tab_bar());
+    assert!(shell.app.sidebar_shown());
+    let view = shell
+        .menus()
+        .into_iter()
+        .find(|m| m.title == "表示")
+        .map(|m| m.items)
+        .unwrap_or_default();
+    assert!(
+        !view.contains(&"サイドバーの表示・非表示".to_string()),
+        "{view:?}"
+    );
+    // Ctrl+Shift+E does not hide it.
+    shell.press(Modifiers::COMMAND | Modifiers::SHIFT, Key::E);
+    shell.frame();
+    assert!(shell.app.sidebar_shown());
+
+    // The plugin switches tabs by path and closes the one in front.
+    for name in ["page:a", "page:b", "page:c"] {
+        shell.app.request(Action::OpenPath(PathBuf::from(name)));
+    }
+    settle(&mut shell);
+    assert_eq!(shell.app.tab_titles(0), ["a", "b", "c"]);
+    shell.app.request(Action::OpenPath(PathBuf::from("page:a")));
+    settle(&mut shell);
+    assert_eq!(shell.app.active_title().as_deref(), Some("a"));
+    shell.app.request(Action::OpenPath(PathBuf::from("page:b")));
+    shell
+        .app
+        .request(Action::RunCommand("shell.close_tab".into()));
+    settle(&mut shell);
+    assert_eq!(shell.app.tab_titles(0), ["a", "c"]);
+}

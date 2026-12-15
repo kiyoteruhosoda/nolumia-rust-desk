@@ -523,6 +523,8 @@ impl ShellApp {
         commands.retain(|c| can_create || c.id != "shell.new");
         if let Some(words) = folders::folder_words(self) {
             folders::adapt_commands(&mut commands, &words);
+        } else if folders::opens_pages(self) {
+            folders::adapt_commands_for_pages(self, &mut commands);
         }
         let mut owners = vec![None; commands.len()];
         for (index, loaded) in self.plugins.iter().enumerate() {
@@ -620,9 +622,11 @@ impl ShellApp {
             })
     }
 
-    /// Whether a plugin sidebar shows in the window in use.
+    /// Whether a plugin sidebar shows in the window in use (always, when it
+    /// holds the tabs).
     pub fn sidebar_shown(&self) -> bool {
-        !self.win.sidebar_hidden && self.sidebar_plugin().is_some()
+        self.sidebar_plugin().is_some()
+            && (!self.win.sidebar_hidden || folders::tabs_in_sidebar(self))
     }
 
     /// The preview tab of the window in use, while it has no changes.

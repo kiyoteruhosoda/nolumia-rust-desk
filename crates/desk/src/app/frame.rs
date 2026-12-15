@@ -117,11 +117,14 @@ impl ShellApp {
             self.apply_actions(ctx);
             self.refresh_visible();
 
-            for path in ctx
-                .input(|i| i.raw.dropped_files.clone())
-                .into_iter()
-                .map(|f| f.path().to_path_buf())
-            {
+            let dropped = ctx.input(|i| i.raw.dropped_files.clone());
+            // A page app opens nothing from disk.
+            let dropped = if folders::opens_pages(self) {
+                Vec::new()
+            } else {
+                dropped
+            };
+            for path in dropped.into_iter().map(|f| f.path().to_path_buf()) {
                 self.open_path(path, Place::Tab, ctx);
             }
 
@@ -153,10 +156,12 @@ impl ShellApp {
 
         let salt = self.win.id;
         egui::Panel::top(("menu_bar", salt)).show(ui, |ui| self.show_menu_bar(ui, ctx));
-        if self.settings.show_toolbar {
+        if folders::shows_toolbar(self) {
             egui::Panel::top(("tool_bar", salt)).show(ui, |ui| self.show_toolbar(ui, ctx));
         }
-        egui::Panel::top(("tab_bar", salt)).show(ui, |ui| self.show_tabs(ui));
+        if !folders::tabs_in_sidebar(self) {
+            egui::Panel::top(("tab_bar", salt)).show(ui, |ui| self.show_tabs(ui));
+        }
         self.show_status_bar(ui);
         self.show_sidebar(ui);
         self.show_side_panel(ui);
@@ -185,8 +190,10 @@ impl ShellApp {
         self.show_about(ctx);
         self.show_close_prompt(ctx);
         self.show_palette(ctx);
-        drop_overlay(ctx, folders::drop_text(self));
-        self.show_drop_target(ctx);
+        if !folders::opens_pages(self) {
+            drop_overlay(ctx, folders::drop_text(self));
+            self.show_drop_target(ctx);
+        }
         self.apply_actions(ctx);
         // What was drawn this frame may have changed what can run (a first
         // edit makes Undo available): draw again rather than leave the
