@@ -277,6 +277,14 @@ pub enum Action {
     RunCommand(String),
     /// Add a tab holding this document, without making it active.
     AddDocument(Box<dyn DocumentView>),
+    /// Move the tab showing `path`, in the window in front, to just before the tab showing
+    /// `before`, or to the end when that is None. The tab in front stays in front; a path
+    /// that no tab shows changes nothing. For plugins that list the tabs themselves
+    /// ([`Plugin::tabs_in_sidebar`]) and let the user reorder them there.
+    MoveTab {
+        path: PathBuf,
+        before: Option<PathBuf>,
+    },
     /// Close every window and end the app, asking about unsaved tabs as
     /// closing the last window does. Cancelling a prompt keeps it running.
     Quit,
