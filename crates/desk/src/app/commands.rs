@@ -211,6 +211,7 @@ impl ShellApp {
                     Action::RunCommand(id) => self.run_command(&id, ctx),
                     Action::Quit => self.start_quit(),
                     Action::ShowWindow => hidden::show(self),
+                    Action::MoveTab { path, before } => self.move_tab_to(&path, before.as_deref()),
                     Action::AddDocument(doc) => {
                         // A blank first page gives way, as it does for a file.
                         let blank = self.win.is_blank();

@@ -698,3 +698,40 @@ fn tabs_in_a_sidebar_replace_the_tab_bar_and_the_sidebar_stays() {
     settle(&mut shell);
     assert_eq!(shell.app.tab_titles(0), ["a", "c"]);
 }
+
+#[test]
+fn a_plugin_moves_tabs_and_the_tab_in_front_stays_in_front() {
+    let mut shell = page_app(true);
+    for name in ["page:a", "page:b", "page:c", "page:d"] {
+        shell.app.request(Action::OpenPath(PathBuf::from(name)));
+    }
+    settle(&mut shell);
+    shell.app.request(Action::OpenPath(PathBuf::from("page:b")));
+    settle(&mut shell);
+    let move_tab = |shell: &mut Headless, path: &str, before: Option<&str>| {
+        shell.app.request(Action::MoveTab {
+            path: PathBuf::from(path),
+            before: before.map(PathBuf::from),
+        });
+        settle(shell);
+    };
+    move_tab(&mut shell, "page:d", Some("page:a"));
+    assert_eq!(shell.app.tab_titles(0), ["d", "a", "b", "c"]);
+    assert_eq!(shell.app.active_title().as_deref(), Some("b"));
+    move_tab(&mut shell, "page:b", None);
+    assert_eq!(shell.app.tab_titles(0), ["d", "a", "c", "b"]);
+    assert_eq!(shell.app.active_title().as_deref(), Some("b"));
+    move_tab(&mut shell, "page:a", Some("page:b"));
+    assert_eq!(shell.app.tab_titles(0), ["d", "c", "a", "b"]);
+    assert_eq!(shell.app.active_title().as_deref(), Some("b"));
+    // Ctrl+Tab follows the new order.
+    shell
+        .app
+        .request(Action::RunCommand("shell.next_tab".into()));
+    settle(&mut shell);
+    assert_eq!(shell.app.active_title().as_deref(), Some("d"));
+    // Paths no tab shows change nothing.
+    move_tab(&mut shell, "page:x", None);
+    move_tab(&mut shell, "page:a", Some("page:x"));
+    assert_eq!(shell.app.tab_titles(0), ["d", "c", "a", "b"]);
+}

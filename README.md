@@ -58,7 +58,8 @@ Theme, language and the plugins' own settings stay.
 A plugin whose sidebar lists the tabs itself (grouped, or in a tree) says so with
 `Plugin::tabs_in_sidebar`. The shell then draws no tab bar, and the sidebar is always there (no
 close button, no View command to hide it). The plugin switches tabs with `Action::OpenPath` of a
-tab's path and closes the one in front with the command `shell.close_tab`.
+tab's path, closes the one in front with the command `shell.close_tab`, and reorders them with
+`Action::MoveTab` (the tab in front stays in front, and Ctrl+Tab follows the new order).
 
 ## How the library is managed
 
@@ -88,7 +89,7 @@ Update this list when an app moves to a new tag (Renovate's PR in the app is the
 | RustEdit | not yet: its own copy of the frame (moving: nolumiatask #1273) |
 | ArcFolder | not yet (nolumiatask #1273) |
 | CancelCheck | v0.1.3 (a folder app) |
-| TeamTabs | v0.1.4 (a page app, tabs in the sidebar) |
+| TeamTabs | v0.1.5 (a page app, tabs in the sidebar it reorders) |
 
 ## Making a release
 

@@ -167,6 +167,24 @@ impl ShellApp {
         Some(doc)
     }
 
+    /// [`Action::MoveTab`]: the tabs are found by the path they show.
+    pub(super) fn move_tab_to(&mut self, path: &Path, before: Option<&Path>) {
+        let index_of = |docs: &[Box<dyn DocumentView>], path: &Path| {
+            docs.iter().position(|doc| doc.path() == Some(path))
+        };
+        let Some(from) = index_of(&self.win.docs, path) else {
+            return;
+        };
+        let to = match before {
+            Some(before) => match index_of(&self.win.docs, before) {
+                Some(at) => at,
+                None => return,
+            },
+            None => self.win.docs.len(),
+        };
+        self.reorder_tab(from, to);
+    }
+
     pub(super) fn reorder_tab(&mut self, from: usize, to: usize) {
         let len = self.win.docs.len();
         if from >= len {
