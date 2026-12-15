@@ -96,8 +96,9 @@ impl FileType {
     }
 }
 
-/// What a kind of document is opened from: a file, or a folder (a git
-/// repository, a project). See [`DocumentProvider::opens`].
+/// What a kind of document is opened from: a file, a folder (a git
+/// repository, a project), or nothing on disk (a page of the app's own). See
+/// [`DocumentProvider::opens`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Opens {
     #[default]
@@ -109,6 +110,14 @@ pub enum Opens {
     /// beside the tabs, Save, Save as, Save all, and the commands that show
     /// invisible characters.
     Folders(FolderWords),
+    /// Each tab is a page the app opens itself (a web page), from nothing on
+    /// disk. When every kind of an app says so, the shell becomes a page app:
+    /// what only makes sense for files and folders goes away (New, Open, the
+    /// recent list, Save, Save as, Save all, Reload from disk, the commands
+    /// and settings that show invisible characters, the font settings,
+    /// reopening the last tabs, the toolbar, and dropping files on the
+    /// window). Theme, language and the plugins' own settings stay.
+    Pages,
 }
 
 /// How a folder app names what it opens, in both languages. [`Default`]
@@ -606,6 +615,14 @@ pub trait Plugin {
         None
     }
     fn show_sidebar(&mut self, _ui: &mut egui::Ui, _cx: &mut Cx<'_>) {}
+    /// Whether this plugin's sidebar is where the tabs are: the shell then
+    /// draws no tab bar of its own, and the sidebar is always there (it has
+    /// no close button and View has no command to hide it). The plugin
+    /// switches tabs with [`Action::OpenPath`] of a tab's path and closes the
+    /// one in front with the command `shell.close_tab`.
+    fn tabs_in_sidebar(&self) -> bool {
+        false
+    }
     /// Whether [`Plugin::show_settings`] has anything to show.
     fn has_settings(&self) -> bool {
         false

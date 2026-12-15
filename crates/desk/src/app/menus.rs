@@ -330,7 +330,7 @@ impl ShellApp {
                 ui.close();
             }
         }
-        if node.name == "File" {
+        if node.name == "File" && !folders::opens_pages(self) {
             let recent = self.settings.recent_files.clone();
             ui.menu_button(folders::recent_menu_title(self), |ui| {
                 if recent.is_empty() {
@@ -375,9 +375,11 @@ impl ShellApp {
 
 /// View ▸ Toolbar, Theme and Language: the shell's own submenus.
 fn view_menu_extras(app: &mut ShellApp, ui: &mut egui::Ui) {
-    ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
-        app.show_toolbar_menu(ui)
-    });
+    if !folders::opens_pages(app) {
+        ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
+            app.show_toolbar_menu(ui)
+        });
+    }
     // ⚠ A submenu, not a combo box: pressing on a combo box's list lands
     // outside the menu, which closes it before the click completes.
     ui.menu_button(tr("テーマ", "Theme"), |ui| {

@@ -1,5 +1,7 @@
 //! Folder apps ([`Opens::Folders`]): every kind of document opens a folder, so
-//! the shell speaks of folders and leaves out what only files have.
+//! the shell speaks of folders and leaves out what only files have. Page apps
+//! ([`Opens::Pages`]): no kind opens anything on disk, so what files and
+//! folders have goes too.
 
 use super::*;
 use crate::plugin::{FolderWords, Opens};
@@ -33,7 +35,7 @@ pub(super) fn folder_words(app: &ShellApp) -> Option<FolderWords> {
     let mut words = None;
     for i in (0..app.providers.len()).filter(|&i| app.provider_on(i)) {
         match app.providers[i].opens() {
-            Opens::Files => return None,
+            Opens::Files | Opens::Pages => return None,
             Opens::Folders(own) => {
                 words.get_or_insert(own);
             }
@@ -57,6 +59,51 @@ pub(super) fn adapt_commands(commands: &mut Vec<CommandSpec>, words: &FolderWord
             _ => {}
         }
     }
+}
+
+/// Whether this is a page app: every enabled kind of document (one at least)
+/// opens a page of the app's own.
+pub(super) fn opens_pages(app: &ShellApp) -> bool {
+    let mut kinds = (0..app.providers.len()).filter(|&i| app.provider_on(i));
+    let mut any = false;
+    let all = kinds.all(|i| {
+        any = true;
+        app.providers[i].opens() == Opens::Pages
+    });
+    any && all
+}
+
+/// The shell's commands that mean nothing in a page app.
+const NOT_FOR_PAGES: [&str; 2] = ["shell.open", "shell.reload"];
+
+/// The shell's own commands as a page app has them: nothing for files or
+/// folders, and no command to show a panel or a sidebar nobody offers (or a
+/// sidebar that holds the tabs, which stays).
+pub(super) fn adapt_commands_for_pages(app: &ShellApp, commands: &mut Vec<CommandSpec>) {
+    let panels = app.plugins.iter().any(|p| p.plugin.panel_title().is_some());
+    let sidebar = app
+        .plugins
+        .iter()
+        .any(|p| p.plugin.sidebar_title().is_some());
+    let hide_sidebar = !sidebar || tabs_in_sidebar(app);
+    commands.retain(|c| {
+        let id = c.id.as_str();
+        !(FILE_ONLY.contains(&id)
+            || NOT_FOR_PAGES.contains(&id)
+            || (id == "shell.toggle_panel" && !panels)
+            || (id == "shell.toggle_sidebar" && hide_sidebar))
+    });
+}
+
+/// Whether the toolbar shows: the user's choice, and never in a page app.
+pub(super) fn shows_toolbar(app: &ShellApp) -> bool {
+    app.settings.show_toolbar && !opens_pages(app)
+}
+
+/// Whether a plugin's sidebar holds the tabs ([`crate::Plugin::tabs_in_sidebar`]).
+pub(super) fn tabs_in_sidebar(app: &ShellApp) -> bool {
+    app.sidebar_plugin()
+        .is_some_and(|i| app.plugins[i].plugin.tabs_in_sidebar())
 }
 
 /// File ▸ Open: ask for files, or for folders in a folder app, and open them.
@@ -121,5 +168,6 @@ pub(super) fn drop_text(app: &ShellApp) -> &'static str {
 /// document, and the app does not open folders.
 pub(super) fn new_tab_button(app: &ShellApp) -> bool {
     folder_words(app).is_none()
+        && !tabs_in_sidebar(app)
         && (0..app.providers.len()).any(|i| app.provider_on(i) && app.providers[i].can_create())
 }

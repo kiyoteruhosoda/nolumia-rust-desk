@@ -172,6 +172,23 @@ impl Headless {
         folders::new_tab_button(&self.app)
     }
 
+    /// Whether the shell draws its tab bar (not when a plugin's sidebar holds
+    /// the tabs).
+    pub fn shows_tab_bar(&self) -> bool {
+        !folders::tabs_in_sidebar(&self.app)
+    }
+
+    /// Whether the toolbar shows.
+    pub fn shows_toolbar(&self) -> bool {
+        folders::shows_toolbar(&self.app)
+    }
+
+    /// Whether the settings screen has the rows for files (fonts, invisible
+    /// characters, reopening the last tabs).
+    pub fn has_file_settings(&self) -> bool {
+        !folders::opens_pages(&self.app)
+    }
+
     /// The text of the status bar's plugin items, left to right.
     pub fn status_texts(&mut self) -> Vec<String> {
         let mut texts = Vec::new();
