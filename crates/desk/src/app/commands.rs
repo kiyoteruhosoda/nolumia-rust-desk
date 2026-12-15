@@ -211,7 +211,7 @@ impl ShellApp {
                     Action::RunCommand(id) => self.run_command(&id, ctx),
                     Action::Quit => self.start_quit(),
                     Action::ShowWindow => hidden::show(self),
-                    Action::MoveTab { path, before } => self.move_tab_to(&path, before.as_deref()),
+                    Action::MoveTab { path, before } => move_tab(self, &path, before.as_deref()),
                     Action::AddDocument(doc) => {
                         // A blank first page gives way, as it does for a file.
                         let blank = self.win.is_blank();
@@ -227,6 +227,24 @@ impl ShellApp {
             }
         }
     }
+}
+
+/// [`Action::MoveTab`]: the tabs are found by the path they show.
+fn move_tab(app: &mut ShellApp, path: &Path, before: Option<&Path>) {
+    let index_of = |docs: &[Box<dyn DocumentView>], path: &Path| {
+        docs.iter().position(|doc| doc.path() == Some(path))
+    };
+    let Some(from) = index_of(&app.win.docs, path) else {
+        return;
+    };
+    let to = match before {
+        Some(before) => match index_of(&app.win.docs, before) {
+            Some(at) => at,
+            None => return,
+        },
+        None => app.win.docs.len(),
+    };
+    app.reorder_tab(from, to);
 }
 
 /// Save every changed tab of the window, in tab order. A tab with no file
