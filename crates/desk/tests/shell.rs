@@ -682,11 +682,12 @@ fn tabs_in_a_sidebar_replace_the_tab_bar_and_the_sidebar_stays() {
     shell.frame();
     assert!(shell.app.sidebar_shown());
 
-    // The plugin switches tabs by path and closes the one in front.
+    // The plugin switches tabs by path and closes the one in front. One at a time: pages
+    // load in the background, and those opened together become tabs in the order they finish.
     for name in ["page:a", "page:b", "page:c"] {
         shell.app.request(Action::OpenPath(PathBuf::from(name)));
+        settle(&mut shell);
     }
-    settle(&mut shell);
     assert_eq!(shell.app.tab_titles(0), ["a", "b", "c"]);
     shell.app.request(Action::OpenPath(PathBuf::from("page:a")));
     settle(&mut shell);
@@ -702,10 +703,11 @@ fn tabs_in_a_sidebar_replace_the_tab_bar_and_the_sidebar_stays() {
 #[test]
 fn a_plugin_moves_tabs_and_the_tab_in_front_stays_in_front() {
     let mut shell = page_app(true);
+    // One at a time, so the tabs are in this order (see above).
     for name in ["page:a", "page:b", "page:c", "page:d"] {
         shell.app.request(Action::OpenPath(PathBuf::from(name)));
+        settle(&mut shell);
     }
-    settle(&mut shell);
     shell.app.request(Action::OpenPath(PathBuf::from("page:b")));
     settle(&mut shell);
     let move_tab = |shell: &mut Headless, path: &str, before: Option<&str>| {
