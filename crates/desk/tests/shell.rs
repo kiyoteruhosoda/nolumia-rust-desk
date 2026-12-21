@@ -580,11 +580,15 @@ impl Plugin for PagesPlugin {
 }
 
 fn page_app(in_sidebar: bool) -> Headless {
+    page_app_with(vec![Box::new(PagesPlugin { in_sidebar })])
+}
+
+fn page_app_with(plugins: Vec<Box<dyn Plugin>>) -> Headless {
     let dir = tempfile::tempdir().unwrap().keep();
     Headless::new(ShellConfig {
         app_name: "DeskPages",
         version: "1.2.3",
-        plugins: vec![Box::new(PagesPlugin { in_sidebar })],
+        plugins,
         open_paths: Vec::new(),
         initial_settings: Some(Settings {
             language: LanguageChoice::Ja,
@@ -650,6 +654,48 @@ fn a_page_app_has_nothing_for_files_folders_or_text() {
     // F5 and Ctrl+O are free for the app.
     assert!(!shell.app.is_command_available("shell.reload"));
     assert!(!shell.app.is_command_available("shell.open"));
+}
+
+/// Puts one command of a page app on the toolbar.
+struct PageButton;
+
+impl Plugin for PageButton {
+    fn info(&self) -> PluginInfo {
+        PluginInfo {
+            id: "page-button",
+            name: "Page button",
+            description: "",
+            default_enabled: true,
+            required: true,
+        }
+    }
+    fn commands(&self) -> Vec<CommandSpec> {
+        vec![
+            CommandSpec::new("pages.list", "List")
+                .icon(nolumia_desk_ui::icons::LIST_BULLETS)
+                .menu("View")
+                .on_toolbar(),
+        ]
+    }
+}
+
+#[test]
+fn a_page_app_shows_the_toolbar_when_a_plugin_puts_a_button_on_it() {
+    let mut shell = page_app_with(vec![
+        Box::new(PagesPlugin { in_sidebar: false }),
+        Box::new(PageButton),
+    ]);
+    shell.frame();
+    assert!(shell.shows_toolbar());
+    // Only the plugin's button: the shell's own buttons are for files.
+    assert_eq!(
+        shell.app.toolbar_buttons(),
+        [("pages.list".to_string(), true)]
+    );
+    // The user can still hide it.
+    shell.app.set_on_toolbar("pages.list", false);
+    shell.frame();
+    assert!(!shell.shows_toolbar());
 }
 
 #[test]

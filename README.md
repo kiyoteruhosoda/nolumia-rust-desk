@@ -49,8 +49,9 @@ An app whose tabs are pages of its own (TeamTabs' web pages) returns `Opens::Pag
 `DocumentProvider::opens`. When every kind of an app says so, what only files and folders have
 is left out: New, Open, the recent list, Save, Save as, Save all, Reload from disk (F5 and
 Ctrl+O are free for the app), the commands and settings that show invisible characters, the font
-settings, reopening the last tabs, the toolbar, the first screen's button and dropping files on
-the window. The commands to show a side panel or a sidebar go too when no plugin offers one.
+settings, reopening the last tabs, the first screen's button and dropping files on the window.
+The toolbar (and View ▸ Toolbar) shows only when a plugin puts a command on it
+(`CommandSpec::on_toolbar`). The commands to show a side panel or a sidebar go too when no plugin offers one.
 Theme, language and the plugins' own settings stay.
 
 ### Tabs in the sidebar

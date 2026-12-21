@@ -375,7 +375,7 @@ impl ShellApp {
 
 /// View ▸ Toolbar, Theme and Language: the shell's own submenus.
 fn view_menu_extras(app: &mut ShellApp, ui: &mut egui::Ui) {
-    if !folders::opens_pages(app) {
+    if folders::offers_toolbar(app) {
         ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
             app.show_toolbar_menu(ui)
         });

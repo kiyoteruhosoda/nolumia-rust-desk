@@ -95,9 +95,16 @@ pub(super) fn adapt_commands_for_pages(app: &ShellApp, commands: &mut Vec<Comman
     });
 }
 
-/// Whether the toolbar shows: the user's choice, and never in a page app.
+/// Whether the toolbar shows: the user's choice, and in a page app only when a plugin puts a
+/// button on it (the shell's own buttons are all for files).
 pub(super) fn shows_toolbar(app: &ShellApp) -> bool {
-    app.settings.show_toolbar && !opens_pages(app)
+    app.settings.show_toolbar && (!opens_pages(app) || !app.toolbar_items().is_empty())
+}
+
+/// Whether View ▸ Toolbar is offered: always, except in a page app with no command that can go
+/// on the toolbar.
+pub(super) fn offers_toolbar(app: &ShellApp) -> bool {
+    !opens_pages(app) || !app.toolbar_candidates().is_empty()
 }
 
 /// Whether a plugin's sidebar holds the tabs ([`crate::Plugin::tabs_in_sidebar`]).
