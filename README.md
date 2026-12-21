@@ -90,7 +90,7 @@ Update this list when an app moves to a new tag (Renovate's PR in the app is the
 | RustEdit | not yet: its own copy of the frame (moving: nolumiatask #1273) |
 | ArcFolder | not yet (nolumiatask #1273) |
 | CancelCheck | v0.1.3 (a folder app) |
-| TeamTabs | v0.1.5 (a page app, tabs in the sidebar it reorders) |
+| TeamTabs | v0.1.7 (a page app, tabs in the sidebar it reorders) |
 
 ## Making a release
 

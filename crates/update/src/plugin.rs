@@ -6,7 +6,9 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use nolumia_desk::i18n::{Lang, lang};
-use nolumia_desk::{Action, Actions, CommandSpec, Cx, DocumentView, Plugin, PluginInfo, tr, trf};
+use nolumia_desk::{
+    Action, Actions, CommandSpec, Cx, DocumentView, FLY_AWAY, Plugin, PluginInfo, tr, trf,
+};
 use nolumia_signin::{AssayAuth, Auth, SignInTarget};
 
 use crate::backend::{Backend, Found, NolumiaUpdate};
@@ -40,6 +42,16 @@ pub(crate) enum Done {
     },
 }
 
+/// Where restarting to update is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Restart {
+    /// Chosen at this time: the rocket flies out of its toolbar button (and the status bar
+    /// says so) for [`FLY_AWAY`] before the app is asked to close.
+    Flying(Instant),
+    /// The app has been asked to close.
+    Closing,
+}
+
 /// When it checked.
 pub(crate) struct Schedule {
     pub(crate) started: Instant,
@@ -65,9 +77,8 @@ pub struct UpdatePlugin {
     pub(crate) auto_download: bool,
     /// The tab ending the app now would stop to ask about, if any.
     pub(crate) unsaved_tab: Option<String>,
-    /// Restart to update was chosen: `Some(true)` until the app is asked to close on the next
-    /// frame (so the status bar shows it first), then `Some(false)`: start the new version after.
-    pub(crate) restart: Option<bool>,
+    /// Restart to update was chosen: the new version starts after the app closes.
+    pub(crate) restart: Option<Restart>,
     pub(crate) work: Option<Receiver<Done>>,
     pub(crate) ctx: Option<egui::Context>,
 }
@@ -261,7 +272,7 @@ impl UpdatePlugin {
             ));
             return;
         }
-        self.restart = Some(true);
+        self.restart = Some(Restart::Flying(Instant::now()));
         self.status = Status::Installing(version);
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint();
@@ -454,7 +465,8 @@ impl Plugin for UpdatePlugin {
             CommandSpec::new("update.install", tr("再起動して更新", "Restart to update"))
                 .menu("Help")
                 .icon(icons::ROCKET_LAUNCH)
-                .on_toolbar(),
+                .on_toolbar()
+                .fly_away(),
             CommandSpec::new(
                 "update.notes",
                 tr("新しい版の変更点…", "What's new in the new version…"),
@@ -532,11 +544,16 @@ impl Plugin for UpdatePlugin {
         }
         // Sign-in runs on its own threads: its messages follow the app's language.
         nolumia_signin::set_english(lang() == Lang::En);
-        if self.restart == Some(true) {
-            // Every window, not just this one; installing happens in on_shutdown.
-            self.restart = Some(false);
-            cx.actions.push(Action::Quit);
-            ctx.request_repaint();
+        if let Some(Restart::Flying(at)) = self.restart {
+            let flown = at.elapsed();
+            if flown >= FLY_AWAY {
+                // Every window, not just this one; installing happens in on_shutdown.
+                self.restart = Some(Restart::Closing);
+                cx.actions.push(Action::Quit);
+                ctx.request_repaint();
+            } else {
+                ctx.request_repaint_after(FLY_AWAY - flown);
+            }
         }
         if let Some(rx) = &self.work {
             if let Ok(done) = rx.try_recv() {

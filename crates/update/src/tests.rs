@@ -248,9 +248,18 @@ fn restarting_to_update_waits_only_for_what_closing_would_ask_about() {
     run(&mut plugin, "update.install", &mut actions);
     assert_eq!(plugin.status(), &Status::Installing("1.0.1".into()));
     assert!(plugin.status_busy());
-    // The app closes on the next frame, once the status bar has shown it; once only.
+    // The app closes once the rocket has flown out of its button (and the status bar has
+    // shown it); once only.
     assert!(actions.drain_actions_for_test().is_empty());
     let ctx = egui::Context::default();
+    plugin.on_frame(&ctx, &mut Cx::new(&mut actions, None));
+    assert!(
+        actions.drain_actions_for_test().is_empty(),
+        "not while the rocket flies"
+    );
+    plugin.restart = Some(crate::plugin::Restart::Flying(
+        std::time::Instant::now() - nolumia_desk::FLY_AWAY,
+    ));
     plugin.on_frame(&ctx, &mut Cx::new(&mut actions, None));
     let quits = actions.drain_actions_for_test();
     assert_eq!(

@@ -471,7 +471,15 @@ pub struct CommandSpec {
     /// On the toolbar until the user hides it. Every command with a menu
     /// can be put there from View ▸ Toolbar.
     pub on_toolbar: bool,
+    /// Pressed on the toolbar, its icon flies up out of the button for
+    /// [`FLY_AWAY`] (a rocket for "Restart to update").
+    pub fly_away: bool,
 }
+
+/// How long a toolbar icon takes to fly out of its button
+/// ([`CommandSpec::fly_away`]); a command that ends the app can wait this long
+/// before it does, so the flight is seen.
+pub const FLY_AWAY: std::time::Duration = std::time::Duration::from_millis(500);
 
 impl CommandSpec {
     pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
@@ -483,6 +491,7 @@ impl CommandSpec {
             shortcut_hint: None,
             icon: None,
             on_toolbar: false,
+            fly_away: false,
         }
     }
 
@@ -494,6 +503,12 @@ impl CommandSpec {
     /// Shown on the toolbar unless the user hides it.
     pub fn on_toolbar(mut self) -> Self {
         self.on_toolbar = true;
+        self
+    }
+
+    /// Its icon flies up out of the toolbar button when it is pressed there.
+    pub fn fly_away(mut self) -> Self {
+        self.fly_away = true;
         self
     }
 

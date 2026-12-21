@@ -186,7 +186,12 @@ impl ShellApp {
                 last_menu = top;
                 let (enabled, checked) = self.command_state(index);
                 let enabled = enabled && self.command_visible[index];
+                let flying = spec.icon.zip(flight(ui.ctx(), &spec.id));
                 let face = match spec.icon {
+                    // While it flies, the button keeps its size and the icon is drawn on its way.
+                    Some(icon) if flying.is_some() => egui::RichText::new(icon)
+                        .size(17.0)
+                        .color(egui::Color32::TRANSPARENT),
                     Some(icon) => egui::RichText::new(icon).size(17.0),
                     None => egui::RichText::new(spec.title.trim_end_matches('…')),
                 };
@@ -222,7 +227,13 @@ impl ShellApp {
                         p.accent.gamma_multiply(0.25),
                     );
                 }
+                if let Some((icon, t)) = flying {
+                    paint_flight(ui, response.rect, icon, t);
+                }
                 if response.clicked() {
+                    if spec.fly_away {
+                        start_flight(ui.ctx(), &spec.id);
+                    }
                     run = Some(spec.id.clone());
                 }
             }
@@ -374,6 +385,47 @@ impl ShellApp {
 }
 
 /// View ▸ Toolbar, Theme and Language: the shell's own submenus.
+/// Where the toolbar keeps the button whose icon is flying: its command and when it left.
+fn flight_key() -> egui::Id {
+    egui::Id::new("nolumia_desk.toolbar_flight")
+}
+
+fn start_flight(ctx: &egui::Context, id: &str) {
+    let now = ctx.input(|i| i.time);
+    ctx.data_mut(|d| d.insert_temp(flight_key(), (id.to_string(), now)));
+    ctx.request_repaint();
+}
+
+/// How far the icon of `id` has flown, from 0 to 1, while it is in the air.
+fn flight(ctx: &egui::Context, id: &str) -> Option<f32> {
+    let (who, left): (String, f64) = ctx.data(|d| d.get_temp(flight_key()))?;
+    if who != id {
+        return None;
+    }
+    let t = (ctx.input(|i| i.time) - left) / crate::plugin::FLY_AWAY.as_secs_f64();
+    if !(0.0..1.0).contains(&t) {
+        return None;
+    }
+    ctx.request_repaint();
+    #[allow(clippy::cast_possible_truncation)]
+    Some(t as f32)
+}
+
+/// The icon on its way up and to the right (a rocket points that way), faster as it
+/// goes and fading, cut off at the button's edge.
+fn paint_flight(ui: &egui::Ui, rect: egui::Rect, icon: &str, t: f32) {
+    let speed = t * t;
+    let offset = egui::vec2(rect.width() * 0.7, -rect.height() * 1.2) * speed;
+    let color = ui.visuals().text_color().gamma_multiply(1.0 - speed);
+    ui.painter().with_clip_rect(rect).text(
+        rect.center() + offset,
+        egui::Align2::CENTER_CENTER,
+        icon,
+        egui::FontId::proportional(17.0),
+        color,
+    );
+}
+
 fn view_menu_extras(app: &mut ShellApp, ui: &mut egui::Ui) {
     if folders::offers_toolbar(app) {
         ui.menu_button(tr("ツールバー", "Toolbar"), |ui| {
