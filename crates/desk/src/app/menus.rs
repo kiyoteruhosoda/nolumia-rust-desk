@@ -387,7 +387,7 @@ impl ShellApp {
 /// View ▸ Toolbar, Theme and Language: the shell's own submenus.
 /// Where the toolbar keeps the button whose icon is flying: its command and when it left.
 fn flight_key() -> egui::Id {
-    egui::Id::new("nolumia_desk.toolbar_flight")
+    egui::Id::unique("nolumia_desk.toolbar_flight")
 }
 
 fn start_flight(ctx: &egui::Context, id: &str) {
