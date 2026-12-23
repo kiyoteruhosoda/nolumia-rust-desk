@@ -100,8 +100,20 @@ impl Headless {
     /// A tick while the window is hidden: eframe runs only the app's logic.
     pub fn hidden_tick(&mut self) -> Vec<egui::ViewportCommand> {
         let input = self.input();
+        self.tick(&input)
+    }
+
+    /// A tick while the window is minimized: again only the app's logic runs.
+    pub fn minimized_tick(&mut self) -> Vec<egui::ViewportCommand> {
+        let mut input = self.input();
+        let window = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+        window.minimized = Some(true);
+        self.tick(&input)
+    }
+
+    fn tick(&mut self, input: &egui::RawInput) -> Vec<egui::ViewportCommand> {
         let app = &mut self.app;
-        let output = self.ctx.run_logic(&input, |ctx| hidden::logic(app, ctx));
+        let output = self.ctx.run_logic(input, |ctx| hidden::logic(app, ctx));
         output
             .viewport_commands
             .get(&egui::ViewportId::ROOT)

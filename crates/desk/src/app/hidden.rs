@@ -5,13 +5,16 @@
 //! While hidden, eframe calls only [`eframe::App::logic`], so everything the
 //! app must still do without a window happens here: later launches' files
 //! (they bring the window back), plugins' frames, and what they ask for.
+//! The same goes for a minimized window: eframe draws no frame of it either.
 
 use super::*;
 
-/// Every frame, shown or hidden. Only does work while hidden: a shown window
-/// does it all in [`ShellApp::frame`].
+/// Every frame, shown or hidden. Only does work while no window can be seen:
+/// a shown window does it all in [`ShellApp::frame`].
 pub(super) fn logic(app: &mut ShellApp, ctx: &egui::Context) {
-    if app.visibility.hidden && !app.exiting {
+    let minimized = all_minimized(ctx);
+    if (app.visibility.hidden || minimized) && !app.exiting {
+        let asked = app.is_prompting();
         // A later launch brings the window back, with its files.
         if app.take_requests(ctx) {
             show(app);
@@ -27,8 +30,38 @@ pub(super) fn logic(app: &mut ShellApp, ctx: &egui::Context) {
         if app.is_prompting() {
             app.visibility.hidden = false;
         }
+        // A new question only: the user may minimize the window with one open.
+        if minimized && app.is_prompting() && !asked {
+            app.win.bring_to_front = true;
+        }
+        if minimized {
+            restore(app, ctx);
+        }
     }
     send_visibility(app, ctx);
+}
+
+/// Whether every window is minimized (or known to be covered): no frame of the
+/// app is drawn then.
+fn all_minimized(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        let windows = &i.raw.viewports;
+        !windows.is_empty() && windows.values().all(|w| w.visible() == Some(false))
+    })
+}
+
+/// Un-minimize the window something asked to bring to the front: the frame
+/// that does it for a shown window is not drawn.
+fn restore(app: &mut ShellApp, ctx: &egui::Context) {
+    if std::mem::take(&mut app.win.bring_to_front) {
+        for command in [
+            egui::ViewportCommand::Minimized(false),
+            egui::ViewportCommand::Focus,
+        ] {
+            ctx.send_viewport_cmd_to(app.win.id, command);
+        }
+        ctx.request_repaint();
+    }
 }
 
 /// Tell the window to hide or show, once per change.

@@ -616,7 +616,9 @@ pub trait Plugin {
     fn save_path(&mut self, _doc: &mut dyn DocumentView) -> Option<PathBuf> {
         None
     }
-    /// Called every frame. Keep it cheap.
+    /// Called every frame, and while the window is hidden or minimized each
+    /// time a repaint is asked for (`ctx.request_repaint`): no window shows
+    /// then, so what is drawn is not seen. Keep it cheap.
     fn on_frame(&mut self, _ctx: &egui::Context, _cx: &mut Cx<'_>) {}
     /// Title of this plugin's side panel, if it has one.
     fn panel_title(&self) -> Option<&str> {
