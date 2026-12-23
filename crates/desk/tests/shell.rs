@@ -295,6 +295,40 @@ fn a_second_launch_while_hidden_opens_its_file_in_a_new_tab_and_shows_the_window
 }
 
 #[test]
+fn plugins_go_on_while_the_window_is_minimized() {
+    let mut a = app(LanguageChoice::En);
+    // Nothing is asked for: the window stays as it is.
+    assert!(a.shell.minimized_tick().is_empty());
+
+    a.tray_asks.set(Some("open"));
+    let commands = a.shell.minimized_tick();
+    assert_eq!(
+        commands,
+        [ViewportCommand::Minimized(false), ViewportCommand::Focus]
+    );
+    assert!(a.shell.minimized_tick().is_empty(), "told once");
+
+    a.tray_asks.set(Some("quit"));
+    let commands = a.shell.minimized_tick();
+    assert!(commands.contains(&ViewportCommand::Close), "{commands:?}");
+    assert!(a.shell.has_exited());
+}
+
+#[test]
+fn a_second_launch_while_minimized_opens_its_file_and_restores_the_window() {
+    let mut a = app(LanguageChoice::En);
+    let file = a.file("first.txt");
+    a.shell.launch_again(vec![file]);
+    let commands = a.shell.minimized_tick();
+    assert!(
+        commands.contains(&ViewportCommand::Minimized(false)),
+        "{commands:?}"
+    );
+    a.settle();
+    assert_eq!(a.shell.app.tab_titles(0), ["first.txt"]);
+}
+
+#[test]
 fn quitting_from_the_tray_while_hidden_ends_the_app() {
     let mut a = app(LanguageChoice::En);
     a.tray_on.set(true);
